@@ -256,7 +256,6 @@
             }
           }
         },
-        "ReservedConcurrentExecutions": 1,
         "EventInvokeConfig": {
           "MaximumEventAgeInSeconds": 3600,
           "MaximumRetryAttempts": 2

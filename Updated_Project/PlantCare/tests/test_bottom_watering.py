@@ -1,4 +1,5 @@
 import base64
+from contextlib import nullcontext
 import json
 from unittest.mock import Mock, patch
 
@@ -6,7 +7,7 @@ from aws import api, demo, handler
 from plantcare.contracts import timestamp, utc
 from plantcare.profile import default
 from plantcare.service import Service
-from plantcare.storage import MemoryStore
+from plantcare.storage import DynamoStore, MemoryStore
 from tools.scenarios import packet
 
 NOW = timestamp('2026-11-12T15:00:00.000Z')
@@ -38,7 +39,9 @@ def test_direct_ingress_history_and_dashboard():
     app = Service(store, publish, default('live'))
     with patch.dict('os.environ', {'EXPECTED_MODE':'live'}), patch.object(
         handler, 'service', return_value=app
-    ), patch.object(handler.time, 'time', return_value=NOW+3):
+    ), patch.object(handler, 'live_ingestion_lease', return_value=nullcontext()), patch.object(
+        handler.time, 'time', return_value=NOW+3
+    ):
         def ingest(tail, payload):
             event = dict(source_topic=PREFIX+tail,
                          received_ms=int((NOW+3)*1000),
@@ -68,6 +71,15 @@ def test_direct_ingress_history_and_dashboard():
     assert not demo.snapshot(store.load('simulated'),NOW+3).get('watering')
     assert all(not call.args[0].endswith('/command') for call in publish.call_args_list)
 
+def test_live_post_dose_samples_are_accepted():
+    app = Service(MemoryStore(), Mock(), default('live'))
+    sample = live_packet()
+    sample['sample_interval_s'] = 10
+    sample['pump'].update(local_stage='soaking', armed=False)
+    assert app.handle('telemetry',sample,NOW)['status']=='accepted'
+    assert app.get_state(NOW+30)['data_status']=='uncalibrated'
+    assert app.get_state(NOW+61)['data_status']=='stale'
+
 
 def test_bad_events_and_cloud_commands_are_rejected():
     app = Service(MemoryStore(), Mock(), default('live'))
@@ -83,11 +95,31 @@ def test_bad_events_and_cloud_commands_are_rejected():
         enqueue.assert_not_called()
 
 
+def test_live_lease_retries_and_releases_after_handler_failure():
+    import pytest
+
+    class Busy(Exception):
+        pass
+
+    db = Mock()
+    db.exceptions.ConditionalCheckFailedException = Busy
+    db.put_item.side_effect = [Busy(), None, None]
+    with patch.object(handler.time, 'sleep') as pause, pytest.raises(ValueError, match='failed'):
+        with handler.live_ingestion_lease(DynamoStore(db, 'History')):
+            raise ValueError('failed')
+    pause.assert_called_once_with(0.2)
+    acquired, released = [call.kwargs for call in db.put_item.call_args_list[-2:]]
+    assert acquired['Item']['sk']=={'S':'INGRESS_LEASE'}
+    assert released['Item']['owner']==acquired['Item']['owner']
+    assert released['Item']['expires']=={'N':'0'}
+    assert released['ConditionExpression']=='#owner = :owner'
+
+
 def test_template_keeps_pollers_disabled():
     with open('template.yaml',encoding='utf-8') as template:
         resources = json.load(template)['Resources']
     live = resources['LiveIngress']['Properties']
-    assert live['ReservedConcurrentExecutions'] == 1
+    assert 'ReservedConcurrentExecutions' not in live
     assert 'timestamp() AS received_ms' in live['Events']['Topic0']['Properties']['Sql']
     assert all(statement['Action'] != 'sqs:SendMessage'
                for policy in live['Policies'] for statement in policy['Statement'])

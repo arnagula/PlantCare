@@ -29,8 +29,7 @@ for mode,name in [('live','Live'),('simulated','Sim')]:
         # Serialize the state transaction and retained MQTT outbox publication.
         database = statement(['dynamodb:GetItem','dynamodb:PutItem'],arn('History'))
         database['Condition'] = {'ForAllValues:StringEquals':{'dynamodb:LeadingKeys':['live']}}
-        ingress.update(ReservedConcurrentExecutions=1,
-                       EventInvokeConfig={'MaximumEventAgeInSeconds':3600,'MaximumRetryAttempts':2},
+        ingress.update(EventInvokeConfig={'MaximumEventAgeInSeconds':3600,'MaximumRetryAttempts':2},
                        Policies=[{'Statement':[database, statement('iot:Publish',pub),
                                                statement('iot:RetainPublish',pub)]}])
     else:

@@ -32,7 +32,7 @@ sam validate --lint --template-file template.yaml --region YOUR_REGION
 sam build --template-file template.yaml
 ```
 
-Use `template.yaml`. An AWS IoT rule invokes LiveIngress asynchronously on each live MQTT message. LiveIngress validates the message and writes through the existing DynamoDB state and history transaction. It publishes the existing display condition feed. LiveIngress is limited to one concurrent invocation to serialize state changes and retained MQTT publishes. Duplicate messages are deduplicated, and older telemetry cannot replace the latest sample.
+Use `template.yaml`. An AWS IoT rule invokes LiveIngress asynchronously on each live MQTT message. LiveIngress validates the message and writes through the existing DynamoDB state and history transaction. It publishes the existing display condition feed. LiveIngress uses a short DynamoDB lease to serialize state changes and retained MQTT publishes. Contending invocations wait briefly, then use Lambda asynchronous retries if the lease is still busy. Duplicate messages are deduplicated, and older telemetry cannot replace the latest sample.
 
 Both SQS mappings and the heartbeat schedule are disabled. The live path does not enqueue messages. Simulation still queues messages and will need separately approved processing to advance its cloud state. LiveIngress retries function errors twice and expires queued invocations after one hour. Inspect LiveIngress failures and dropped async events in CloudWatch after rollout.
 

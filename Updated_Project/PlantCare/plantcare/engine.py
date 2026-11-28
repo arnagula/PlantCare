@@ -16,6 +16,10 @@ RULES = {
 def empty_rule():
     return {'active':False,'enter':None,'clear':None}
 
+def local_observation_sample(sample):
+    return (sample['mode']=='live' and 'local_stage' in sample['pump']
+            and sample['sample_interval_s']==10)
+
 class Engine:
     def __init__(self, profile, state=None):
         self.profile=validate(profile)
@@ -33,6 +37,7 @@ class Engine:
     def timeout(self,sample=None):
         s=sample or self.state['sample']
         if not s: return 10
+        if local_observation_sample(s): return 60
         t=self.profile['timing'][s['profile']]
         return t['fast_stale_s'] if s['sample_interval_s']==t['fast_sample_s'] else t['stale_s']
     def values(self,s):
@@ -41,7 +46,8 @@ class Engine:
         telemetry(s,self.profile['mode'],now)
         require(s['device_id']==('sensor-01' if s['mode']=='live' else 'sim-sensor-01'),'device_id')
         timing=self.profile['timing'][s['profile']]
-        require(s['sample_interval_s'] in (timing['sample_s'],timing['fast_sample_s']), 'sample_interval')
+        require(s['sample_interval_s'] in (timing['sample_s'],timing['fast_sample_s'])
+                or local_observation_sample(s), 'sample_interval')
         old=self.state['sample']; t=timestamp(s['ts'])
         if old:
             prev=timestamp(old['ts'])
