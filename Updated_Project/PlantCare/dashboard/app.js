@@ -15,6 +15,8 @@ const HISTORY_MS = 30 * 60 * 1000;
 const SVG = 'http://www.w3.org/2000/svg';
 // Plant condition from the backend -> [emoji, title, recommended action].
 const conditions = new Map([
+  ['soil_dry', ['💧', 'Thirsty', 'Soil is below the dry threshold.']],
+  ['soil_wet', ['😊', 'Happy', 'Soil is at or above the dry threshold.']],
   ['happy', ['😊', 'Healthy', 'All readings are within the ideal range. No action needed.']],
   ['thirsty', ['💧', 'Needs water', 'Soil moisture is below the ideal range. Water until the soil is evenly moist.']],
   ['too_wet', ['🌊', 'Overwatered', 'Soil moisture is above the ideal range. Let the soil dry out and check that the pot drains.']],
@@ -416,7 +418,8 @@ byId('metrics').addEventListener('keydown', event => {
 function renderCondition(code) {
   const [icon, label, advice] = conditions.get(code) || unknownCondition;
   // Hero colour: good when healthy, attention when the plant needs something, unknown without data.
-  document.body.dataset.health = code === 'happy' ? 'good' : conditions.has(code) ? 'attention' : 'unknown';
+  const healthy = code === 'happy' || code === 'soil_wet';
+  document.body.dataset.health = healthy ? 'good' : conditions.has(code) ? 'attention' : 'unknown';
   byId('stateIcon').textContent = icon;
   byId('state').textContent = label;
   byId('advice').textContent = advice;
@@ -503,7 +506,9 @@ async function poll() {
       return;
     }
     setConnection(kind);
-    renderCondition(telemetry.condition);
+    const condition = telemetry.condition === 'unknown' && telemetry.soil_condition
+      ? telemetry.soil_condition : telemetry.condition;
+    renderCondition(condition);
     byId('sample').textContent = 'Last updated: ' + formatTime(sampleTime);
     byId('sample').hidden = false;
     recordSample(sampleTime, telemetry.readings);

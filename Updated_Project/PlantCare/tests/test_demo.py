@@ -133,6 +133,10 @@ class DemoTests(unittest.TestCase):
             self.assertTrue(data['thresholds']['soil_pct']['estimated'])
         sample['soil'].update(raw=None, raw_valid=False)
         self.assertIsNone(demo.snapshot(self.state, NOW)['readings']['soil_pct'])
+        for raw, status in ((759, 'soil_dry'), (760, 'soil_wet'),
+                            (820, 'soil_wet'), (821, 'soil_wet')):
+            sample['soil'].update(raw=raw, raw_valid=True)
+            self.assertEqual(demo.snapshot(self.state, NOW)['soil_condition'], status)
 
     def test_invalid_threshold_values_are_not_published(self):
         profile = json.loads(json.dumps(self.state['profile']))
