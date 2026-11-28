@@ -18,6 +18,8 @@ ASSETS = {
     '/style.css': ('style.css', 'text/css; charset=utf-8'),
 }
 MODES = ('live', 'simulated')
+SOIL_ESTIMATE_DRY = 713
+SOIL_ESTIMATE_WET = 915
 
 
 def load_state(mode):
@@ -94,6 +96,12 @@ def snapshot(state, now, mode='live'):
         'thresholds': public_thresholds(profile),
     }
     stage, latest = local_watering(state, sample)
+    if (mode == 'live' and sample['pump'].get('local_stage') and
+            result['readings']['soil_pct'] is None and number(raw, 500, 1100)):
+        # Bench reference points define a relative scale for display.
+        percentage = 100 * (raw - SOIL_ESTIMATE_DRY) / (SOIL_ESTIMATE_WET - SOIL_ESTIMATE_DRY)
+        result['readings']['soil_pct'] = round(max(0, min(100, percentage)))
+        result['thresholds']['soil_pct'] = {'low': None, 'high': None, 'estimated': True}
     if stage or latest:
         result['watering'] = {'stage': stage}
         if latest:

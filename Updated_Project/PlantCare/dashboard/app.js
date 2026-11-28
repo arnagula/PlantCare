@@ -113,6 +113,9 @@ function idealText(key) {
   const { unit, note = '' } = metricByKey.get(key);
   if (!thresholds) return '';
   const [low, high] = bounds(key);
+  if (key === 'soil_pct' && thresholds.soil_pct?.estimated && !hasBounds(key)) {
+    return 'Relative dry–wet scale';
+  }
   if (low !== null && high !== null) return 'Ideal ' + withUnit(low + '–' + high, unit) + note;
   if (low !== null) return 'Ideal ≥ ' + withUnit(low, unit) + note;
   if (high !== null) return 'Ideal ≤ ' + withUnit(high, unit) + note;
@@ -122,6 +125,9 @@ function idealText(key) {
 // Status pill: [text, tone] where tone is good, warn or muted.
 function status(key, value) {
   const metric = metricByKey.get(key);
+  if (key === 'soil_pct' && thresholds?.soil_pct?.estimated && Number.isFinite(value)) {
+    return ['Estimated', 'muted'];
+  }
   if (key === 'soil_pct' && thresholds && !hasBounds(key)) return ['Not calibrated', 'muted'];
   if (!Number.isFinite(value)) return ['No data', 'muted'];
   const [low, high] = bounds(key);

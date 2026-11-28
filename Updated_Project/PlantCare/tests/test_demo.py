@@ -120,6 +120,20 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(data['thresholds']['soil_pct'], {'low': None, 'high': None})
         self.assertEqual(data['thresholds']['temperature_c'], {'low': 16, 'high': 27})
 
+    def test_live_local_soil_estimate_is_clamped_and_preserves_raw(self):
+        self.state['profile'] = default('live')
+        sample = self.state['engine']['sample']
+        sample['pump']['local_stage'] = 'complete'
+        for raw, expected in ((550, 0), (713, 0), (814, 50), (915, 100), (1000, 100)):
+            sample['soil'].update(raw=raw, raw_valid=True, pct=None, valid=False,
+                                  calibrated=False, calibration_id=None)
+            data = demo.snapshot(self.state, NOW)
+            self.assertEqual(data['readings']['soil_pct'], expected)
+            self.assertEqual(data['readings']['soil_raw'], raw)
+            self.assertTrue(data['thresholds']['soil_pct']['estimated'])
+        sample['soil'].update(raw=None, raw_valid=False)
+        self.assertIsNone(demo.snapshot(self.state, NOW)['readings']['soil_pct'])
+
     def test_invalid_threshold_values_are_not_published(self):
         profile = json.loads(json.dumps(self.state['profile']))
         profile['thresholds'].update(cold_enter_c='16', hot_enter_c=float('inf'), humidity_enter_pct=500)
