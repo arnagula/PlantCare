@@ -87,6 +87,8 @@ The serial CSV logger remains available for the original human-readable acquisit
 
 ## Documentation
 
+- [Report handoff for Cristian](docs/REPORT_HANDOFF.md) — Required sections, team evidence, and source references.
+
 - `docs/IMPLEMENTATION_REPORT.md`: initial findings, changes, executed tests, evidence and remaining gates.
 - `docs/AWS_SETUP.md`: provisioning and integration sequence.
 - `docs/AWS_DESIGN_AMENDMENT.md`: explicit AWS adaptations to the master.
