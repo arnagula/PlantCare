@@ -80,6 +80,29 @@ class Rules(unittest.TestCase):
         self.assertNotIn('low_light',r['issues'])
     def test_unqualified_claim(self):
         p=default();e=Engine(p);s=packet(T,1);s.update(mode='live',device_id='sensor-01');r=e.update(s,T);self.assertEqual(r['data_status'],'uncalibrated')
+        self.assertEqual(r['state'], 'unknown')
+    def test_uncalibrated_live_soil_does_not_hide_environmental_issues(self):
+        start = c.timestamp('2026-11-29T17:00:00.000Z')
+        for kwargs, expected, mood in (
+            ({'temp':30, 'lux':5, 'rh':40}, ['too_hot','low_light','low_humidity'], 'sad'),
+            ({'lux':5}, ['low_light'], 'regular'),
+            ({'rh':40}, ['low_humidity'], 'regular'),
+        ):
+            with self.subTest(expected=expected):
+                engine = Engine(default('live'))
+                for i in range(40):
+                    now = start + i * 60
+                    sample = packet(now,i+1,**kwargs)
+                    sample.update(mode='live',device_id='sensor-01',profile='normal',sample_interval_s=60)
+                    sample['soil'].update(raw=720,raw_valid=True,pct=None,valid=False,
+                                          calibrated=False,calibration_id=None)
+                    result = engine.update(sample,now)
+                self.assertEqual(result['data_status'],'uncalibrated')
+                self.assertEqual(result['issues'],expected)
+                self.assertEqual((result['state'],result['mood']),(expected[0],mood))
+                self.assertEqual(result['invalid_fields'],['soil'])
+                self.assertIn(expected[0],result['reason'])
+                self.assertEqual(engine.assess(now+181)['state'],'unknown')
     def test_no_high_humidity_light(self):
         for i in range(6):r=self.e.update(packet(T+2*i,i+1,rh=100,lux=100000),T+2*i)
         self.assertEqual(r['issues'],[])

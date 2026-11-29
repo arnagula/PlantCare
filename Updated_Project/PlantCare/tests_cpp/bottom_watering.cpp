@@ -13,7 +13,7 @@ struct Relay : Hardware {
   return true;
  }
  bool start(uint32_t duration) override {
-  assert(marker.active && duration == 1500);
+  assert(marker.active && duration == 3500);
   if (!canStart) return false;
   ++pulses;
   high = true;
@@ -33,12 +33,12 @@ int main() {
  assert(cycle.sample(22000,true,700).status.empty()); // Missed sampling resets the count.
  for (uint64_t ms=23000; ms<=30000; ms+=1000) cycle.sample(ms,true,700);
  assert(cycle.sample(31000,true,700).status=="started" && relay.high);
- assert(cycle.tick(32499,false,0).status.empty());
- assert(cycle.tick(32510,true,32500).duration==1500 && !relay.high);
+ assert(cycle.tick(34499,false,0).status.empty());
+ assert(cycle.tick(34510,true,34500).duration==3500 && !relay.high);
  assert(cycle.state()=="soaking" && !relay.marker.active);
- cycle.tick(92500,false,0);
+ cycle.tick(94500,false,0);
  assert(cycle.state()=="complete");
- for (uint64_t ms=93000; ms<=105000; ms+=1000) cycle.sample(ms,true,700);
+ for (uint64_t ms=94500; ms<=105000; ms+=1000) cycle.sample(ms,true,700);
  assert(relay.pulses==1);
 
  BottomWatering faulty(relay,"next-water",false);

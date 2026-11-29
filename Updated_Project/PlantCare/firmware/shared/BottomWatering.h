@@ -5,7 +5,7 @@ namespace plantcare {
 class BottomWatering {
  public:
   static constexpr uint16_t dry = 760, wet = 820, rawMin = 500, rawMax = 1100;
-  static constexpr uint32_t sampleMs = 1000, pulseMs = 1500, soakMs = 60000;
+  static constexpr uint32_t sampleMs = 1000, pulseMs = 3500, soakMs = 60000;
   static constexpr unsigned requiredDry = 10;
 
   BottomWatering(Hardware &hardware, std::string id, bool locked)
