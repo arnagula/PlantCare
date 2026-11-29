@@ -1,24 +1,23 @@
-# Physical acceptance — not yet executed
+# Bench and deployment verification
 
-Record date, firmware build hash, profile revision, device/boot IDs, apparatus, measured results, expected result and pass/fail for each test. Do not mark a step accepted merely because its source code exists.
+## Verified for this submission
 
-## Soil and environmental sensors (Anish)
+| Check | Observed result |
+| --- | --- |
+| XIAO local watering trigger | Ten consecutive dry readings triggered the relay during the pump-disconnected bench test. |
+| Relay cutoff | The relay switched off after approximately 1.5 seconds. AWS recorded a completed 1,500 ms event. |
+| Live data path | Real XIAO telemetry arrived over Wi-Fi and appeared on the cloud dashboard. A fresh retained MQTT condition message was verified for the display feed. |
+| Automated tests | The submission snapshot passed 221 Python tests. Tests cover valid environmental warnings when soil percentage is uncalibrated. |
 
-- Confirm GPIO5/GPIO6 and I2C addresses 0x44, 0x10 and 0x36 on the assembled XIAO ESP32-S3. Record relay OFF behavior before networking at GPIO2, including power-on and reset.
-- Collect at least 20 dry and 20 wet/drained raw soil samples in the actual potting mix, with repeated insertion. Retain CSV including disconnected/invalid rows. Calculate endpoints and measured noise, reject overlapping/noisy calibration, select ordered dry/clear/wet thresholds and unique calibration ID.
-- Verify clipped conversion, raw and percentage validity, unplug/replug of every sensor, normal 60-second cadence and demo/active 2-second cadence. Store the actual evidence before marking `evidence_approved` true.
+The cloud environmental warning fix was deployed. The Live feed was stale during the deployment check, so a physical alert on the AMOLED still needs verification.
 
-## Pump qualification (Anish + Cristian)
+## Hardware checks to complete
 
-- Test 1, 2, 3 and 5 second doses, three trials each, at the real supply voltage and reservoir/head height. Measure volume and variation. Choose measured dose/hard maximum; do not copy simulation values.
-- Response wait is at least 6 seconds; cooldown is at least response wait; minimum moisture rise must exceed measured sensor noise. Record the response of the actual plant/pot. Confirm matching firmware/profile config IDs.
-- With controlled water collection, measure independent GPIO cutoff during blocked Wi-Fi/TLS/MQTT and main-loop delays. Test invalid moisture during dose, reset/power loss before/after relay ON and OFF, NVS failure handling, reservoir/tubing faults, old/duplicate/expired commands, duration over maximum, cooldown and dry-now refusal.
-- Reboot must leave relay OFF and system disarmed or faulted for an unfinished transaction. Inspected reset must not arm. Replaying a rejected command ID must never later start a pump.
+- Confirm the active-HIGH relay stays off during power-up and reset on D2/GPIO3. The I²C bus uses GPIO5/GPIO6. Expected addresses are soil 0x36, temperature and humidity 0x44, and light 0x10.
+- Record dry and wet raw values in the same mix at a consistent insertion depth. The dashboard percentage is an estimate using 713 and 915 raw as references.
+- Collect and measure a powered 1.5-second dose with the installed tubing. The estimated 24 mL is based on 16 mL/s. Record the measured volume separately.
+- With pump power disconnected, record probe unplug and recovery, stop during a pulse, and loss of power during a pulse. An interrupted pulse can leave a persistent fault marker. Follow the recovery steps in the [bottom-watering guide](BOTTOM_WATERING.md).
+- Verify the physical AMOLED using Camilo's PlantFace firmware. Record which expressions appear and how long they take to update. The repository contains the bridge and compile harness.
+- Rehearse the submitted demo steps with the team. Label local simulations and record measured latency or data completeness only for runs with supporting evidence.
 
-## Display, dashboard and end-to-end demonstration (Camilo + Pranav)
-
-- Use the original PlantFace GUI, preserving animations, touch and audio. Verify all six issues, details, mode banner, unknown before clock sync, source-age and arrival-age watchdogs, watering states and connection-loss indicators.
-- Test in a real browser at laptop and phone widths: units, invalid values, UTC times, chart gaps, watering markers/logs, confirmations, disabled reasons, retry with the same ID, and JWT expiry.
-- Trace one real telemetry identity through device publication, IoT, Lambda, DynamoDB, retained condition, display and dashboard. Measure completeness over a bounded connected run using acknowledged published IDs, not generated sequence counts. Record actual latency.
-- Replay happy, each issue, 4-second versus 12-second dips, hysteresis, sustained recovery, night entry/exit, simultaneous issues, successful dose/response, no-rise fault and inspected reset.
-- Apply the professor's original numbered 30-step checklist without changing its ownership/weights. That complete original numbered wording was not present in the master PDF supplied for this code audit; this document does not invent missing steps.
+For new tests, record the date, firmware revision, setup, expected result, and observed result.

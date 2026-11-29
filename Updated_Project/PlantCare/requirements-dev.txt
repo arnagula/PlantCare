@@ -3,3 +3,5 @@ cfn-lint==1.60.0
 platformio==6.1.18
 paho-mqtt==2.1.0
 pyserial==3.5
+pytest==9.2.0
+tzdata==2026.6
