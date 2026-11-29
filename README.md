@@ -10,7 +10,6 @@ PlantCare monitors a golden pothos with a XIAO ESP32-S3, a web dashboard, and a 
 | [Current PlantCare project](Updated_Project/PlantCare/README.md) | Firmware, cloud backend, dashboard, tests, and local preview |
 | [Bottom-watering setup](Updated_Project/PlantCare/docs/BOTTOM_WATERING.md) | Flashing, bench checks, and approved cloud rollout |
 | [PlantFace AMOLED bridge](Updated_Project/PlantCare/firmware/display/README.md) | Integration with the separate PlantFace GUI project |
-| [24-hour data collection](Data_Collection/PlantCare_24Hour_Log/README.txt) | Standalone acquisition sketch and serial logger |
 | [Historical evidence](Updated_Project/PlantCare/evidence/README.md) | Test logs, prototype code, and earlier setup notes |
 
 Run build and test commands from `Updated_Project/PlantCare`. Use its `template.yaml` for AWS change-set review. It defines direct Live ingestion and keeps both SQS mappings disabled. Deployment requires separate approval.
@@ -65,7 +64,7 @@ Suggested results figures: raw soil readings by documented probe depth, relay du
 - [PlantFace bridge](Updated_Project/PlantCare/firmware/display/README.md) and [compile harness](Updated_Project/PlantCare/firmware/display_compile) — Interface to Camilo's GUI.
 - [AWS handlers](Updated_Project/PlantCare/aws), [PlantCare backend](Updated_Project/PlantCare/plantcare), [Live profile](Updated_Project/PlantCare/profiles/live.json), and [deployment template](Updated_Project/PlantCare/template.yaml).
 - [Dashboard code](Updated_Project/PlantCare/dashboard), [telemetry example](Updated_Project/PlantCare/contracts/telemetry.json), and [condition example](Updated_Project/PlantCare/contracts/condition.json).
-- [Success trace](https://github.com/arnagula/PlantCare/blob/chore/course-submission/Updated_Project/PlantCare/samples/simulation_success.json), [no-rise trace](https://github.com/arnagula/PlantCare/blob/chore/course-submission/Updated_Project/PlantCare/samples/simulation_no_rise.json), and [current tests](Updated_Project/PlantCare/tests). The submitted code snapshot passed 220 Python tests.
+- [Success trace](Updated_Project/PlantCare/samples/simulation_success.json), [no-rise trace](Updated_Project/PlantCare/samples/simulation_no_rise.json), and [current tests](Updated_Project/PlantCare/tests). This submission snapshot passed 221 Python tests.
 - [Bottom-watering runbook](Updated_Project/PlantCare/docs/BOTTOM_WATERING.md) — Hardware checks, AWS rollout, and MQTT verification.
 - [Historical evidence index](Updated_Project/PlantCare/evidence/README.md) — Earlier results for context. Use the current code and this handoff for final architecture and test claims.
 

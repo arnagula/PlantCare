@@ -96,6 +96,13 @@ class Engine:
             metric,enter,_,_,_,unit,advice=RULES[code]
             thresholds=self.profile['soil'] if metric=='soil' else self.profile['thresholds']
             details.append(dict(code=code,value=values[metric],unit=unit,threshold=thresholds[enter],recommendation=advice))
-        state='unknown' if status!='ok' else (issues[0] if issues else 'happy')
-        mood='regular' if status!='ok' else ('sad' if any(k in issues for k in ('too_wet','thirsty','too_hot','too_cold')) else ('regular' if issues else 'happy'))
-        return dict(data_status=status,invalid_fields=invalid,state=state,mood=mood,issues=issues,details=details,reason=('Measurements '+status if status!='ok' else ', '.join(issues) or 'No active issues')[:119])
+        if issues and status in ('ok', 'uncalibrated'):
+            state = issues[0]
+            mood = 'sad' if any(k in issues for k in ('too_wet','thirsty','too_hot','too_cold')) else 'regular'
+            reason = ', '.join(issues)
+        elif status == 'ok':
+            state, mood, reason = 'happy', 'happy', 'No active issues'
+        else:
+            state, mood, reason = 'unknown', 'regular', 'Measurements ' + status
+        return dict(data_status=status,invalid_fields=invalid,state=state,mood=mood,
+                    issues=issues,details=details,reason=reason[:119])
