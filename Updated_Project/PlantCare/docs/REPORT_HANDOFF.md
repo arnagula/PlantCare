@@ -37,7 +37,7 @@ Contribution table columns: component, weight, Anish, Pranav, Cristian, Camilo. 
 | Anish · Steps 1–7 | Hardware photo, input wiring, dry/wet raw readings at consistent depth, light cover/uncover clip, and relay timing. Include probe disconnect/recovery if recorded. | The relay pulse was bench-observed and recorded as 1,500 ms. Include delivered water volume only if the team measures it. |
 | Pranav · Steps 8–14 | One MQTT packet matched to its DynamoDB record, a history API result, one watering event, and any measured latency or reconnection evidence. | Live Wi-Fi telemetry, storage, and the condition feed were verified. Step 12 is locally triggered watering followed by a cloud event. Present timing and reconnection as measured only when backed by a test. |
 | Cristian · Steps 15–22 | Profile thresholds, soil and environmental decision rules, successful and no-rise traces, and evidence for hysteresis, night suppression, or issue priority. | Label simulated outputs. The simulated no-rise fault reports insufficient rise as a diagnostic clue. |
-| Camilo · Steps 23–30 | Cloud dashboard capture, physical AMOLED clip, final PlantFace source, and any measured screen latency. | The repository includes the display bridge and compile harness. Confirm which expressions run on the physical display before claiming them. |
+| Camilo · Steps 23–30 | Cloud dashboard capture, physical AMOLED clip, final PlantFace source, and any measured screen latency. | The repository includes Camilo’s PlantFace sketch. Confirm which expressions run on the physical display before claiming them. |
 
 Suggested results figures: raw soil readings by documented probe depth, relay duration and event evidence, and a table of verified live versus simulated outcomes. Include loads or delays only when supported by measurements. A cloud sample observed during verification was 22.1 °C, 64.2% RH, 0.9 lux, and 721 raw soil. Use a fresh capture with its timestamp if the report needs a traceable figure.
 
@@ -45,7 +45,7 @@ Suggested results figures: raw soil readings by documented probe depth, relay du
 
 - [TA README](../README.md) — Environment, run commands, output interpretation, and deployed dashboard link.
 - [Sensor firmware](../firmware/sensor_controller/) and [shared firmware](../firmware/shared/) — Acquisition, relay, MQTT, and control state.
-- [PlantFace bridge](../firmware/display/README.md) and [compile harness](../firmware/display_compile/) — Interface to Camilo's GUI.
+- [PlantFace setup and build guide](../firmware/display/PlantFace/README.md).
 - [AWS handlers](../aws/), [PlantCare backend](../plantcare/), [Live profile](../profiles/live.json), and [deployment template](../template.yaml).
 - [Dashboard code](../dashboard/), [telemetry example](../contracts/telemetry.json), and [condition example](../contracts/condition.json).
 - [Success trace](../samples/simulation_success.json), [no-rise trace](../samples/simulation_no_rise.json), and [current tests](../tests/). This submission snapshot passed 221 Python tests.

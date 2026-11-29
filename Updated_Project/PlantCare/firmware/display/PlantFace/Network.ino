@@ -208,9 +208,9 @@ void netLoop(uint32_t ms) {
       next = C_STALE;
       strlcpy(note, "No report on the topic yet", sizeof(note));
     }
-  } else if (reportAgeS() > (rep.freshS > 0 ? rep.freshS : STALE_MIN * 60L)) {
+  } else if (sampleAgeS() > (rep.freshS > 0 ? rep.freshS : STALE_MIN * 60L)) {
     char ago[24];
-    formatAgo(reportAgeS(), ago, sizeof(ago));
+    formatAgo(sampleAgeS(), ago, sizeof(ago));
     next = C_STALE;
     snprintf(note, sizeof(note), "Last report %s", ago);
   }

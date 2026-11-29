@@ -2,7 +2,7 @@
 
 Team 3 · CSC/ECE 571 · Fall 2026
 
-The XIAO monitors the plant and controls one bottom-watering relay pulse per boot. The team deployment sends live MQTT telemetry and watering events through AWS IoT Core, Lambda, and DynamoDB to the web dashboard. The display bridge is in `firmware/display` and integrates with the separate PlantFace GUI project.
+The XIAO monitors the plant and controls one bottom-watering relay pulse per boot. The team deployment sends live MQTT telemetry and watering events through AWS IoT Core, Lambda, and DynamoDB to the web dashboard. The separate PlantFace AMOLED sketch in `firmware/display/PlantFace` reads the AWS IoT condition feed.
 
 ## Start here for grading
 
@@ -38,7 +38,7 @@ The firmware separately labels samples above 820 raw as wet during serial monito
 | Path | Contents |
 | --- | --- |
 | `firmware/sensor_controller`, `firmware/shared` | Device sensing, MQTT, local watering, and shared control logic |
-| `firmware/display`, `firmware/display_compile` | AMOLED network bridge and compile harness |
+| `firmware/display/PlantFace` | AMOLED sketch, hardware support and setup guide |
 | `plantcare/` | Contracts, condition engine, watering simulation, durable state, and storage |
 | `aws/`, `template.yaml` | Live ingestion, authenticated APIs, public dashboard, and AWS infrastructure |
 | `dashboard/`, `tools/`, `tests*/` | Web UI, launch and verification tools, and automated tests |
@@ -95,7 +95,7 @@ The serial CSV logger remains available for the original human-readable acquisit
 - `docs/AWS_SETUP.md`: provisioning and integration sequence.
 - `docs/AWS_DESIGN_AMENDMENT.md`: explicit AWS adaptations to the master.
 - `docs/BENCH_ACCEPTANCE.md`: measurements and physical failure tests.
-- `firmware/display/README.md`: required integration into the missing original PlantFace GUI.
+- `firmware/display/PlantFace/README.md`: AMOLED setup and build instructions.
 
 ## Simulation
 

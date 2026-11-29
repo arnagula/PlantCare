@@ -79,7 +79,7 @@ The backend publishes a full report about every 2 s, for example:
 | `issues` | Active issues; with `invalid_fields`, the first 3 are listed on the card. If `state` is not a known condition, the first known issue picks the face |
 | `invalid_fields` | Listed on the card as "Invalid: soil" |
 | `reason` | Free text, word-wrapped on the card (up to 119 characters) |
-| `ts` | When the report was published. If no report arrives for `freshness_timeout_s` (else 30 min), the display shows its own "Last report … ago" stale state |
+| `ts` | When the report was published. The display uses the age of `sample_ts` (or `ts` if absent) and `freshness_timeout_s` to detect stale data. |
 | `sample_ts` | When the sensors were read; shown on the card as "Measured …" and "x ago" |
 | `mode` | Anything other than `live` is noted in the card footer (e.g. "· sim") |
 | `valid` | `false` shows the invalid-reading face |
@@ -197,21 +197,21 @@ with `arduino-cli lib install ArduinoJson`.
 
 ## Build and flash
 
-From the folder above this one:
+From `firmware/display`, pass the Waveshare examples' library directory to build. Add your display's port only to upload.
 
 ```bash
-./build.sh PlantFace upload
+bash build.sh /path/to/examples/arduino/libraries
+bash build.sh /path/to/examples/arduino/libraries /dev/ttyACM0
 ```
 
-`build.sh` runs `arduino-cli compile` with the libraries above and this board configuration, then uploads to the
-first `/dev/ttyACM*` port:
+In Arduino IDE, open `PlantFace/PlantFace.ino` with the same libraries installed. Use the board configuration below and select the AMOLED's port. This sketch runs on the separate display board.
 
 ```
 esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,CDCOnBoot=cdc,PartitionScheme=app3M_fat9M_16MB
 ```
 
 Uploading needs access to the serial port. Add your user to the `dialout` group once
-(`sudo usermod -aG dialout $USER`, then log out and back in). Until then, `build.sh` falls back to `sg dialout`.
+(`sudo usermod -aG dialout $USER`, then log out and back in). On Windows, select the display’s COM port.
 
 Every 2 s the serial log prints a line with:
 - fps and the worst frame time

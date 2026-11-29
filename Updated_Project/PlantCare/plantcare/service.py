@@ -50,7 +50,7 @@ class Service:
                             cooldown_remaining_s=0)
         if watering['stage']=='FAULT': report.update(state='watering_fault',mood='sad',reason=('Check watering system: inspect reservoir, tubing and sensor. Low rise is a heuristic.' if watering['fault']=='insufficient_rise' else watering['fault']))
         elif watering['stage'] in ('COMMAND_PENDING','RUNNING'): report.update(state='watering',mood='regular',reason='Watering transaction in progress')
-        elif watering['stage']=='OBSERVING': report.update(state='checking_moisture',mood='regular',reason='Checking post-dose moisture rise')
+        elif watering['stage']=='OBSERVING': report.update(state='checking_moisture',mood='regular',reason=('Soaking after a local dose' if stage == 'soaking' else 'Checking post-dose moisture rise'))
         state['report_seq']+=1
         return dict(schema=1,mode=self.mode,profile=s['profile'] if s else 'normal',ts=utc(now),report_seq=state['report_seq'],backend_boot_id=state['backend_boot_id'],profile_revision=self.profile['profile_revision'],sample_ts=s['ts'] if s else None,source={k:s[k] for k in ('device_id','boot_id','seq')} if s else None,freshness_timeout_s=engine.timeout(),watering=watering,**report)
     def handle(self,kind,payload,now,received_at=None):

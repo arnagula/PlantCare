@@ -71,6 +71,22 @@ def test_direct_ingress_history_and_dashboard():
     assert not demo.snapshot(store.load('simulated'),NOW+3).get('watering')
     assert all(not call.args[0].endswith('/command') for call in publish.call_args_list)
 
+def test_live_raw_soil_matches_dashboard_and_mqtt_condition():
+    for raw, valid, condition in ((759, True, 'thirsty'), (760, True, 'happy'),
+                                  (None, False, 'unknown')):
+        store = MemoryStore()
+        publish = Mock()
+        app = Service(store, publish, default('live'))
+        sample = live_packet()
+        sample['soil'].update(raw=raw, raw_valid=valid)
+        assert app.handle('telemetry', sample, NOW)['status'] == 'accepted'
+        report = next(call.args[1] for call in publish.call_args_list
+                      if call.args[0] == PREFIX + 'condition')
+        assert report['state'] == demo.snapshot(store.load('live'), NOW)['condition'] == condition
+        assert report['data_status'] == ('uncalibrated' if valid else 'invalid')
+        assert ('soil' in report['invalid_fields']) == (not valid)
+
+
 def test_live_post_dose_samples_are_accepted():
     app = Service(MemoryStore(), Mock(), default('live'))
     sample = live_packet()

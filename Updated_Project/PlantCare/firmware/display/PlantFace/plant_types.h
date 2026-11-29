@@ -15,6 +15,7 @@ enum Cond : uint8_t {
   CND_TOO_HOT,
   CND_TOO_COLD,
   CND_WATERING,
+  CND_SOAKING,
   CND_RESERVOIR,  // check the water reservoir
   CND_OFFLINE,    // the sensor node is offline
   CND_INVALID,    // readings are invalid or implausible

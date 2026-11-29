@@ -18,7 +18,7 @@ const conditions = new Map([
   ['soil_dry', ['💧', 'Thirsty', 'Soil is below the dry threshold.']],
   ['soil_wet', ['😊', 'Happy', 'Soil is at or above the dry threshold.']],
   ['happy', ['😊', 'Healthy', 'All readings are within the ideal range. No action needed.']],
-  ['thirsty', ['💧', 'Needs water', 'Soil moisture is below the ideal range. Water until the soil is evenly moist.']],
+  ['thirsty', ['💧', 'Thirsty', 'Soil moisture is below the dry threshold.']],
   ['too_wet', ['🌊', 'Overwatered', 'Soil moisture is above the ideal range. Let the soil dry out and check that the pot drains.']],
   ['too_hot', ['🔥', 'Too warm', 'Temperature is above the ideal range. Move the plant away from heat sources.']],
   ['too_cold', ['❄️', 'Too cold', 'Temperature is below the ideal range. Move the plant away from cold drafts and windows.']],
@@ -506,7 +506,7 @@ async function poll() {
       return;
     }
     setConnection(kind);
-    const condition = telemetry.condition === 'unknown' && telemetry.soil_condition
+    const condition = telemetry.condition === 'unknown' && telemetry.status === 'uncalibrated' && telemetry.soil_condition
       ? telemetry.soil_condition : telemetry.condition;
     renderCondition(condition);
     byId('sample').textContent = 'Last updated: ' + formatTime(sampleTime);

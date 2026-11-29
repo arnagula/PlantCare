@@ -16,6 +16,8 @@ RULES = {
 def empty_rule():
     return {'active':False,'enter':None,'clear':None}
 
+LOCAL_SOIL_DRY_RAW = 760
+
 def local_observation_sample(sample):
     return (sample['mode']=='live' and 'local_stage' in sample['pump']
             and sample['sample_interval_s']==10)
@@ -90,6 +92,14 @@ class Engine:
         values=self.values(s) if s else {k:None for k in ('soil','temperature_c','humidity_pct','light_lux')}
         invalid=[k for k,v in values.items() if v is None]
         status='stale' if stale else ('invalid' if any(k!='soil' for k in invalid) or (s['soil']['calibrated'] and not s['soil']['valid']) else ('uncalibrated' if 'soil' in invalid else 'ok'))
+        local_raw = None
+        if s and not stale and s['mode']=='live' and 'local_stage' in s['pump'] and not s['soil']['calibrated']:
+            if s['soil']['raw_valid']:
+                local_raw = s['soil']['raw']
+                if 'soil' in invalid:
+                    invalid.remove('soil')
+            else:
+                status = 'invalid'
         issues=[k for k,r in self.state['rules'].items() if r['active'] and not stale]
         details=[]
         for code in issues:
@@ -100,6 +110,11 @@ class Engine:
             state = issues[0]
             mood = 'sad' if any(k in issues for k in ('too_wet','thirsty','too_hot','too_cold')) else 'regular'
             reason = ', '.join(issues)
+        elif status == 'uncalibrated' and local_raw is not None:
+            if local_raw < LOCAL_SOIL_DRY_RAW:
+                state, mood, reason = 'thirsty', 'sad', 'Soil is below the dry threshold'
+            else:
+                state, mood, reason = 'happy', 'happy', 'Soil is at or above the dry threshold'
         elif status == 'ok':
             state, mood, reason = 'happy', 'happy', 'No active issues'
         else:

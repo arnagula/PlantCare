@@ -475,7 +475,8 @@ static const CondInfo CONDS[] = {
   { CND_TOO_HOT, "too_hot hot", "Too hot", ICON_THERMO, 255, 100, 80 },
   { CND_TOO_COLD, "too_cold cold", "Too cold", ICON_SNOW, 110, 170, 255 },
   { CND_WATERING, "watering watering_now", "Watering", ICON_DROP, 90, 200, 255 },
-  { CND_RESERVOIR, "reservoir_empty check_reservoir check_water_reservoir low_reservoir", "Check reservoir", ICON_TANK, 255, 150, 60 },
+  { CND_SOAKING, "checking_moisture", "Soaking", ICON_DROP, 100, 190, 235 },
+  { CND_RESERVOIR, "watering_fault reservoir_empty check_reservoir check_water_reservoir low_reservoir", "Check watering system", ICON_TANK, 255, 150, 60 },
   { CND_OFFLINE, "offline sensor_offline device_offline no_data", "Sensor offline", ICON_PLUG, 140, 150, 190 },
   { CND_INVALID, "invalid invalid_reading sensor_error sensor_fault", "Invalid reading", ICON_QUESTION, 255, 190, 60 },
   { CND_UNKNOWN, "unknown undetermined", "Unknown", ICON_QUESTION, 170, 175, 200 },
@@ -583,10 +584,6 @@ static long ageS(time_t t) {
   return (long)((millis() - rep.rxMs) / 1000);
 }
 
-static long reportAgeS() {  // since the report was published
-  return ageS(rep.epoch);
-}
-
 static long sampleAgeS() {  // since the sensors were read
   return ageS(rep.sampleEpoch);
 }
@@ -620,9 +617,10 @@ static void onPlantMessage(const char *json, bool test = false) {
   if (!r.sampleEpoch) r.sampleEpoch = r.epoch;
   r.freshS = doc["freshness_timeout_s"] | 0L;
   strlcpy(r.mode, doc["mode"] | "", sizeof(r.mode));
+  const char *ds = doc["data_status"] | "";
   for (JsonVariant v : doc["invalid_fields"].as<JsonArray>()) {
     const char *s = v.as<const char *>();
-    if (!s) continue;
+    if (!s || (!strcmp(ds, "uncalibrated") && !strcmp(s, "soil"))) continue;
     if (r.invalid[0]) strlcat(r.invalid, ", ", sizeof(r.invalid));
     strlcat(r.invalid, s, sizeof(r.invalid));
   }
@@ -641,10 +639,9 @@ static void onPlantMessage(const char *json, bool test = false) {
   }
   r.cond = ci ? ci->cond : r.nIssues ? CND_NONE : CND_HAPPY;
   if (doc["valid"].is<bool>() && !doc["valid"].as<bool>()) r.cond = CND_INVALID;
-  const char *ds = doc["data_status"] | "";  // the backend's own verdict on the measurements
   if (!strcmp(ds, "stale")) r.cond = CND_STALE;
   else if (!strcmp(ds, "invalid")) r.cond = CND_INVALID;
-  if (doc["watering"]["pump_on"] | false) r.cond = CND_WATERING;  // the pump running wins: it is what is happening
+  if (r.cond != CND_STALE && (doc["watering"]["pump_on"] | false)) r.cond = CND_WATERING;  // the pump running wins: it is what is happening
 
   const char *m = doc["mood"] | "";
   if (!strcmp(m, "happy")) r.mood = HAPPY;

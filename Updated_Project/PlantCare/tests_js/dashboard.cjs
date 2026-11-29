@@ -81,11 +81,11 @@ async function testDashboard() {
     assert.equal(w.document.getElementById('connection').textContent, 'Online');
     assert.match(w.document.getElementById('sample').textContent, /^Last updated: \d{4}-\d{2}-\d{2} \d{1,2}:\d{2}:\d{2} (AM|PM)$/);
     assert.equal(w.document.getElementById('connection').dataset.status, 'ok');
-    assert.equal(w.document.getElementById('state').textContent, 'Needs water');
+    assert.equal(w.document.getElementById('state').textContent, 'Thirsty');
     assert.equal(w.document.getElementById('stateIcon').textContent, '💧');
     assert.equal(w.document.body.dataset.health, 'attention', 'hero turns amber when the plant needs something');
     assert.equal(w.document.getElementById('advice').textContent,
-      'Soil moisture is below the ideal range. Water until the soil is evenly moist.');
+      'Soil moisture is below the dry threshold.');
     assert.equal(w.document.body.dataset.mode, 'live');
     assert.equal(w.document.getElementById('simBadge').hidden, true);
     assert.deepEqual(
@@ -163,7 +163,7 @@ async function testDashboard() {
     assert.equal(w.document.getElementById('state').textContent, 'Status unavailable');
     assert.doesNotMatch(w.document.getElementById('metrics').textContent, /1500/);
     await timers.get(30000)();
-    assert.equal(w.document.getElementById('state').textContent, 'Needs water');
+    assert.equal(w.document.getElementById('state').textContent, 'Thirsty');
     snapshot = { mode: 'live', status: 'stale', readings: null };
     await timers.get(30000)();
     assert.equal(w.document.getElementById('connection').textContent, 'Offline');
@@ -203,10 +203,10 @@ async function testDashboard() {
     assert.equal(simulatedCall.options.signal.aborted, true);
     assert.equal(calls.at(-1).url, '/api/demo/telemetry?mode=live');
     await new Promise(resolve => setImmediate(resolve));
-    assert.equal(w.document.getElementById('state').textContent, 'Needs water');
+    assert.equal(w.document.getElementById('state').textContent, 'Thirsty');
     release({ ok: true, json: async () => ({ ...snapshot, mode: 'simulated', condition: 'happy' }) });
     await new Promise(resolve => setImmediate(resolve));
-    assert.equal(w.document.getElementById('state').textContent, 'Needs water');
+    assert.equal(w.document.getElementById('state').textContent, 'Thirsty');
 
     // A response labelled with the wrong mode is never shown.
     buttons[1].click();

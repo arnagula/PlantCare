@@ -6,7 +6,7 @@ from pathlib import Path
 import time
 
 from plantcare.contracts import number, timestamp, utc
-from plantcare.engine import Engine, RULES
+from plantcare.engine import Engine, LOCAL_SOIL_DRY_RAW, RULES
 from plantcare.storage import DynamoStore
 from plantcare.service import local_watering
 from .http import response
@@ -102,7 +102,7 @@ def snapshot(state, now, mode='live'):
         percentage = 100 * (raw - SOIL_ESTIMATE_DRY) / (SOIL_ESTIMATE_WET - SOIL_ESTIMATE_DRY)
         result['readings']['soil_pct'] = round(max(0, min(100, percentage)))
         result['thresholds']['soil_pct'] = {'low': None, 'high': None, 'estimated': True}
-        result['soil_condition'] = 'soil_dry' if raw < 760 else 'soil_wet'
+        result['soil_condition'] = 'soil_dry' if raw < LOCAL_SOIL_DRY_RAW else 'soil_wet'
     if stage or latest:
         result['watering'] = {'stage': stage}
         if latest:
