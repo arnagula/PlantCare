@@ -52,9 +52,9 @@
       "clear_s": 60,
       "dry_s": 300,
       "wet_s": 3600,
-      "light_s": 1800,
-      "temperature_s": 300,
-      "humidity_s": 1800
+      "light_s": 10,
+      "temperature_s": 10,
+      "humidity_s": 10
     },
     "demo": {
       "sample_s": 2,

@@ -2,7 +2,13 @@
 import copy
 from .contracts import require, number, integer, ident
 
-TIMING = {'normal': dict(sample_s=60, fast_sample_s=2, stale_s=180, fast_stale_s=10, clear_s=60, dry_s=300, wet_s=3600, light_s=1800, temperature_s=300, humidity_s=1800), 'demo': dict(sample_s=2, fast_sample_s=2, stale_s=10, fast_stale_s=10, clear_s=5, dry_s=10, wet_s=10, light_s=10, temperature_s=10, humidity_s=10)}
+# Shared environmental policy, independent of legacy wire profile labels.
+ENVIRONMENT_PERSISTENCE_S = 10
+ENVIRONMENT_CLEAR_S = 5
+TELEMETRY_INTERVAL_S = 2
+FRESHNESS_S = 15
+
+TIMING = {'normal': dict(sample_s=60, fast_sample_s=2, stale_s=180, fast_stale_s=10, clear_s=60, dry_s=300, wet_s=3600, light_s=ENVIRONMENT_PERSISTENCE_S, temperature_s=ENVIRONMENT_PERSISTENCE_S, humidity_s=ENVIRONMENT_PERSISTENCE_S), 'demo': dict(sample_s=2, fast_sample_s=2, stale_s=10, fast_stale_s=10, clear_s=5, dry_s=10, wet_s=10, light_s=ENVIRONMENT_PERSISTENCE_S, temperature_s=ENVIRONMENT_PERSISTENCE_S, humidity_s=ENVIRONMENT_PERSISTENCE_S)}
 def default(mode='live'):
     p = dict(mode=mode, profile_revision='v2-unqualified', plant='Epipremnum aureum', timezone='America/New_York', night={'start':'20:00','end':'08:00'}, thresholds=dict(light_enter_lux=1100,light_exit_lux=1300,cold_enter_c=16,cold_exit_c=17,hot_enter_c=27,hot_exit_c=26,humidity_enter_pct=50,humidity_exit_pct=55), soil={k:None for k in ('calibration_id','raw_dry','raw_wet','dry_enter_pct','dry_exit_pct','wet_exit_pct','wet_enter_pct','noise_pct','raw_noise','dry_samples','wet_samples')}, watering={k:None for k in ('config_id','dose_ms','hard_max_ms','normal_cooldown_s','normal_response_wait_s','demo_cooldown_s','demo_response_wait_s','min_rise_pct')}, timing=copy.deepcopy(TIMING))
     p['soil']['evidence_approved'] = False

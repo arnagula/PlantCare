@@ -66,7 +66,7 @@ class Rules(unittest.TestCase):
         p=packet(T,1,lux=800);self.e.update(p,T)
         with self.assertRaises(c.Rejected):self.e.update(p,T+10)
     def test_stale(self):
-        self.e.update(packet(T,1),T);self.assertEqual(self.e.assess(T+10)['data_status'],'ok');self.assertEqual(self.e.assess(T+10.01)['data_status'],'stale')
+        self.e.update(packet(T,1),T);self.assertEqual(self.e.assess(T+15)['data_status'],'ok');self.assertEqual(self.e.assess(T+15.01)['data_status'],'stale')
     def test_invalid_other_issue_continues(self):
         for i in range(6):r=self.e.update(packet(T+2*i,i+1,temp=None,lux=800),T+2*i)
         self.assertEqual(r['state'],'unknown');self.assertIn('low_light',r['issues']);self.assertIn('temperature_c',r['invalid_fields'])
@@ -109,9 +109,10 @@ class Rules(unittest.TestCase):
 
 def rule_test(code,normal=False):
     def test(self):
-        key,enter,equal,gap,clear=VALUES[code]; profile='normal' if normal else 'demo';step=60 if normal else 2;duration=self.p['timing'][profile][RULES[code][4]]
+        key,enter,equal,gap,clear=VALUES[code]; profile='normal' if normal else 'demo';step=60 if normal and key=='soil' else 2;duration=self.p['timing'][profile][RULES[code][4]]
         for i,t in enumerate(range(0,duration+1,step),1):
-            r=self.e.update(packet(T+t,i,profile=profile,**{key:enter}),T+t)
+            sample=packet(T+t,i,profile=profile,**{key:enter});sample['sample_interval_s']=step
+            r=self.e.update(sample,T+t)
             self.assertEqual(code in r['issues'],t>=duration)
         if normal:return
         for t in (12,14,16):r=self.e.update(packet(T+t,100+t,**{key:gap}),T+t);self.assertIn(code,r['issues'])

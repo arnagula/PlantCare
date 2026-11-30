@@ -1,0 +1,10 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "plantcare-team3-v2"
+resolve_s3 = true
+region = "us-east-1"
+profile = "plantcare"
+capabilities = "CAPABILITY_IAM CAPABILITY_NAMED_IAM"
+confirm_changeset = true
+parameter_overrides = "JwtIssuer=https://cognito-idp.us-east-1.amazonaws.com/us-east-1_dSu9f70JL IoTDataEndpoint=a11o6ypu8ieua8-ats.iot.us-east-1.amazonaws.com BackendGeneration=deployment-1 JwtAudience=49eikt3mu32d8lgg7bluiqst5d"

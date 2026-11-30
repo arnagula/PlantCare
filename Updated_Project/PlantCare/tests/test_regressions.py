@@ -53,7 +53,7 @@ class Regressions(unittest.TestCase):
  def test_reload_cannot_clear_fault(self):
   bad=packet(T+2,2);bad['pump']['fault']='bench';self.app.handle('telemetry',bad,T+2);p=copy.deepcopy(self.p);p['profile_revision']='new';self.app.handle('reload',p,T+2);self.assertEqual(self.app.get_state(T+2)['watering']['stage'],'FAULT')
  def test_condition_stale_history_once(self):
-  self.app.handle('tick',{},T+11);self.app.handle('tick',{},T+12);rows=[v for (m,k),v in self.store.records.items() if k.startswith('CONDITION#')];self.assertEqual(sum(r['data_status']=='stale' for r in rows),1)
+  self.app.handle('tick',{},T+16);self.app.handle('tick',{},T+17);rows=[v for (m,k),v in self.store.records.items() if k.startswith('CONDITION#')];self.assertEqual(sum(r['data_status']=='stale' for r in rows),1)
  def test_history_mode_and_ascending(self):
   for i in (1,2,3):self.app.handle('telemetry',packet(T+2*i,i+1),T+2*i)
   rows=self.store.history('simulated','READING#soil_pct#',utc(T),utc(T+6));self.assertEqual([r['ts'] for r in rows],sorted(r['ts'] for r in rows));self.assertFalse(self.store.history('live','READING#soil_pct#',utc(T),utc(T+6)))

@@ -3,7 +3,8 @@ import copy
 import datetime as dt
 from zoneinfo import ZoneInfo
 from .contracts import telemetry, timestamp, require
-from .profile import validate, calibrated
+from .profile import (validate, calibrated, ENVIRONMENT_PERSISTENCE_S,
+                      ENVIRONMENT_CLEAR_S, TELEMETRY_INTERVAL_S, FRESHNESS_S)
 
 RULES = {
  'too_wet':('soil','wet_enter_pct','wet_exit_pct',1,'wet_s','%','Allow soil to dry; inspect drainage'),
@@ -38,7 +39,8 @@ class Engine:
         self.state['rules']={k:empty_rule() for k in RULES}
     def timeout(self,sample=None):
         s=sample or self.state['sample']
-        if not s: return 10
+        if not s: return FRESHNESS_S
+        if s['sample_interval_s']==TELEMETRY_INTERVAL_S: return FRESHNESS_S
         if local_observation_sample(s): return 60
         t=self.profile['timing'][s['profile']]
         return t['fast_stale_s'] if s['sample_interval_s']==t['fast_sample_s'] else t['stale_s']
@@ -49,6 +51,8 @@ class Engine:
         require(s['device_id']==('sensor-01' if s['mode']=='live' else 'sim-sensor-01'),'device_id')
         timing=self.profile['timing'][s['profile']]
         require(s['sample_interval_s'] in (timing['sample_s'],timing['fast_sample_s'])
+                or s['sample_interval_s']==TELEMETRY_INTERVAL_S
+                or (s['mode']=='live' and s['sample_interval_s']==60)
                 or local_observation_sample(s), 'sample_interval')
         old=self.state['sample']; t=timestamp(s['ts'])
         if old:
@@ -59,7 +63,7 @@ class Engine:
             else:
                 require(s['boot_id'] not in self.state['retired_boots'],'retired_boot')
                 self.state['retired_boots'].append(old['boot_id']); self.reset()
-            if old['profile']!=s['profile'] or t-prev>1.5*old['sample_interval_s']:
+            if old['profile']!=s['profile'] or old['sample_interval_s']!=s['sample_interval_s'] or t-prev>1.5*old['sample_interval_s']:
                 # A gap interrupts pending timers; unknown data also clears active assessment.
                 self.reset()
         self.state.update(sample=copy.deepcopy(s),received_at=now)
@@ -68,6 +72,8 @@ class Engine:
         values=self.values(s)
         for code,(metric,enter,clear,direction,duration,unit,advice) in RULES.items():
             r=self.state['rules'][code]; value=values[metric]
+            enter_s = timing[duration] if metric=='soil' else ENVIRONMENT_PERSISTENCE_S
+            clear_s = timing['clear_s'] if metric=='soil' else ENVIRONMENT_CLEAR_S
             if value is None or (code=='low_light' and self.night(t)):
                 self.state['rules'][code]=empty_rule(); continue
             thresholds=self.profile['soil'] if metric=='soil' else self.profile['thresholds']
@@ -76,13 +82,13 @@ class Engine:
                 r['enter']=None
                 if not qualifies: r['clear']=None
                 elif r['clear'] is None: r['clear']=t
-                elif t-r['clear']>=timing['clear_s']: self.state['rules'][code]=empty_rule()
+                elif t-r['clear']>=clear_s: self.state['rules'][code]=empty_rule()
             else:
                 qualifies=(value-thresholds[enter])*direction>0
                 r['clear']=None
                 if not qualifies: r['enter']=None
                 elif r['enter'] is None: r['enter']=t
-                elif t-r['enter']>=timing[duration]: r.update(active=True,enter=None)
+                elif t-r['enter']>=enter_s: r.update(active=True,enter=None)
         return self.assess(now)
     def assess(self,now):
         s=self.state['sample']
