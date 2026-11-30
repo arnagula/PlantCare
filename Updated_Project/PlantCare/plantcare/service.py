@@ -28,13 +28,16 @@ def condition_report(state, engine, water, now):
     stage, latest = local_watering(state, s)
     if stage and report['data_status'] != 'stale':
         watering.update(stage={'monitoring':'READY','running':'RUNNING','soaking':'OBSERVING',
-                               'complete':'DISARMED','stopped':'DISARMED','fault':'FAULT'}[stage],
+                               'complete':'DISARMED','insufficient_moisture':'DISARMED','stopped':'DISARMED','fault':'FAULT'}[stage],
                         pump_on=stage=='running', fault='local_fault' if stage=='fault' else None,
                         command_id=(latest or {}).get('command_id') or s['pump']['active_command_id'],
                         cooldown_remaining_s=0)
     if watering['stage']=='FAULT': report.update(state='watering_fault',mood='sad',reason=('Check watering system: inspect reservoir, tubing and sensor. Low rise is a heuristic.' if watering['fault']=='insufficient_rise' else watering['fault']))
     elif watering['stage'] in ('COMMAND_PENDING','RUNNING'): report.update(state='watering',mood='regular',reason='Watering transaction in progress')
-    elif watering['stage']=='OBSERVING': report.update(state='checking_moisture',mood='regular',reason=('Soaking after a local dose' if stage == 'soaking' else 'Checking post-dose moisture rise'))
+    elif watering['stage']=='OBSERVING': report.update(state='checking_moisture',mood='regular',reason=('Waiting for moisture to reach the probe' if stage == 'soaking' else 'Checking post-dose moisture rise'))
+    elif stage == 'insufficient_moisture' and report['data_status'] in ('ok', 'uncalibrated'):
+        if report['state'] in ('thirsty', 'unknown'):
+            report.update(state='thirsty', mood='sad', reason='Wet recovery was not confirmed during Transition')
     return {**report, 'watering': watering}
 
 

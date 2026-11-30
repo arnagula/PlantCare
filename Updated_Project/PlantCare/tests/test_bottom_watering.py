@@ -27,9 +27,9 @@ def dose(status, seq, **overrides):
     payload = dict(schema=1, mode='live', source='device', device_id='sensor-01',
                    boot_id='test-boot', command_id='test-boot-water', action='water',
                    event_seq=seq, status=status, ts=utc(NOW+seq),
-                   pump_on=status=='started', soil_raw=730, reason_code=None)
+                   pump_on=status=='started', soil_raw=679, reason_code=None)
     if status != 'started':
-        payload['actual_duration_ms'] = 1500
+        payload['actual_duration_ms'] = 5000
     return {**payload, **overrides}
 
 
@@ -67,13 +67,14 @@ def test_direct_ingress_history_and_dashboard():
     snapshot = demo.snapshot(store.load('live'),NOW+3)
     assert snapshot['condition'] == 'checking_moisture'
     assert snapshot['watering']==dict(stage='soaking',last_event=dict(
-        status='completed',ts=stop['ts'],actual_duration_ms=1500))
+        status='completed',ts=stop['ts'],actual_duration_ms=5000))
     assert 'test-boot' not in json.dumps(snapshot)
     assert not demo.snapshot(store.load('simulated'),NOW+3).get('watering')
     assert all(not call.args[0].endswith('/command') for call in publish.call_args_list)
 
 def test_live_raw_soil_matches_dashboard_and_mqtt_condition():
-    for raw, valid, condition in ((759, True, 'thirsty'), (760, True, 'happy'),
+    for raw, valid, condition in ((679, True, 'thirsty'), (680, True, 'unknown'),
+                                  (819, True, 'unknown'), (820, True, 'happy'),
                                   (None, False, 'unknown')):
         store = MemoryStore()
         publish = Mock()
@@ -89,6 +90,55 @@ def test_live_raw_soil_matches_dashboard_and_mqtt_condition():
         assert ('soil' in report['invalid_fields']) == (not valid)
 
 
+def test_fast_live_conditions_follow_each_sample_and_preserve_soil_hysteresis():
+    store = MemoryStore()
+    publish = Mock()
+    app = Service(store, publish, default('live'))
+    cases = [(679, 'thirsty'), (680, 'thirsty'), (819, 'thirsty'),
+             (820, 'happy'), (819, 'happy'), (680, 'happy'), (679, 'thirsty')]
+    for seq, (raw, expected) in enumerate(cases, 1):
+        now = NOW + 2 * (seq - 1)
+        sample = live_packet()
+        sample.update(seq=seq, ts=utc(now), sample_interval_s=2)
+        sample['soil'].update(raw=raw, raw_valid=True)
+        assert app.handle('telemetry', sample, now)['status'] == 'accepted'
+        assert demo.snapshot(store.load('live'), now)['condition'] == expected
+    reports = [call.args[1] for call in publish.call_args_list
+               if call.args[0] == PREFIX + 'condition']
+    assert [(r['source']['seq'], r['state']) for r in reports] == [
+        (seq, expected) for seq, (_, expected) in enumerate(cases, 1)]
+
+    now += 2
+    sample.update(boot_id='new-boot', seq=1, ts=utc(now))
+    sample['soil']['raw'] = 819
+    assert app.handle('telemetry', sample, now)['status'] == 'accepted'
+    assert demo.snapshot(store.load('live'), now)['condition'] == 'unknown'
+
+
+def test_fast_live_environment_warns_after_ten_seconds():
+    app = Service(MemoryStore(), Mock(), default('live'))
+    for offset in range(0, 11, 2):
+        sample = live_packet()
+        sample.update(seq=offset // 2 + 1, ts=utc(NOW + offset), sample_interval_s=2)
+        sample['temperature_c']['value'] = 30
+        assert app.handle('telemetry', sample, NOW + offset)['status'] == 'accepted'
+        assert ('too_hot' in app.get_state(NOW + offset)['issues']) == (offset == 10)
+
+
+def test_soaking_timeout_disarms_and_reports_unconfirmed_recovery():
+    store = MemoryStore()
+    app = Service(store, Mock(), default('live'))
+    sample = live_packet()
+    sample['sample_interval_s'] = 2
+    sample['pump'].update(local_stage='insufficient_moisture', armed=False)
+    assert app.handle('telemetry', sample, NOW)['status'] == 'accepted'
+    report = app.get_state(NOW)
+    assert report['watering']['stage'] == 'DISARMED'
+    assert report['state'] == 'thirsty'
+    assert 'not confirmed' in report['reason']
+    assert demo.snapshot(store.load('live'), NOW)['watering']['stage'] == 'insufficient_moisture'
+
+
 def test_live_post_dose_samples_are_accepted():
     app = Service(MemoryStore(), Mock(), default('live'))
     sample = live_packet()
@@ -102,7 +152,7 @@ def test_live_post_dose_samples_are_accepted():
 def test_bad_events_and_cloud_commands_are_rejected():
     app = Service(MemoryStore(), Mock(), default('live'))
     for changes in ({'soil_raw':65535}, {'boot_id':'other'}, {'pump_on':False},
-                    {'soil_raw':True}, {'soil_raw':760}, {'mode':'simulated'}):
+                    {'soil_raw':True}, {'soil_raw':680}, {'mode':'simulated'}):
         assert app.handle('event',dose('started',1,**changes),NOW+3)['status']=='rejected'
     assert app.handle('request',dict(action='water',request_id='req'),NOW)['reason']=='local_control_only'
     request = dict(rawPath='/api/watering', body='{"request_id":"req"}',

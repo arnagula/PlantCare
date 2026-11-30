@@ -26,7 +26,7 @@ def test_live_sequence_and_conflicting_environment():
             assert snapshot(store.load('live'),now)['condition']==expected
             mqtt=[p[1] for p in published if p[0].endswith('/condition')][-1]
             assert mqtt['state']==expected
-            if raw<760:
+            if raw<820:
                 assert 'thirsty' in r['issues']
                 assert any(d['code']=='thirsty' and d['unit']=='raw' and d['value']==raw for d in r['details'])
             else: assert 'thirsty' not in r['issues']
@@ -37,5 +37,5 @@ def test_live_sequence_and_conflicting_environment():
         if lux<1100: assert set(r['issues'])=={'thirsty','low_light','low_humidity'}
         send(14,590,'running','watering')
         send(16,590,'soaking','checking_moisture')
-        send(18,759,'soaking','checking_moisture')
-        send(20,760,'complete',wet)
+        send(18,819,'soaking','checking_moisture')
+        send(20,820,'complete',wet)

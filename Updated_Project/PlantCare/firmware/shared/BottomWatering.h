@@ -4,9 +4,9 @@
 namespace plantcare {
 class BottomWatering {
  public:
-  static constexpr uint16_t dry = 760, wet = 820, rawMin = 500, rawMax = 1100;
-  static constexpr uint32_t sampleMs = 1000, pulseMs = 3500, soakMs = 60000;
-  static constexpr unsigned requiredDry = 10;
+  static constexpr uint16_t dry = 680, wet = 820, rawMin = 500, rawMax = 1100;
+  static constexpr uint32_t sampleMs = 1000, pulseMs = 5000, minSoakMs = 5000, soakMs = 60000;
+  static constexpr unsigned requiredDry = 10, requiredWet = 3;
 
   BottomWatering(Hardware &hardware, std::string id, bool locked)
       : hw(hardware), cycleId(std::move(id)), stage(locked ? "fault" : "monitoring") {
@@ -21,6 +21,21 @@ class BottomWatering {
   Event sample(uint64_t now, bool readOk, uint16_t raw) {
     if (on()) {
       if (!readOk || !valid(raw)) return finish(now, "moisture_invalid");
+      return {};
+    }
+    if (stage == "soaking") {
+      if (now >= soakUntil) {
+        stage = "insufficient_moisture";
+        return {};
+      }
+      if (!readOk || !valid(raw) || raw < wet || (previous && now - previous > 1500))
+        wetCount = 0;
+      previous = now;
+      if (readOk && valid(raw) && raw >= wet) {
+        ++wetCount;
+        if (wetCount >= requiredWet && now >= soakUntil - soakMs + minSoakMs)
+          stage = "complete";
+      }
       return {};
     }
     if (stage != "monitoring") return {};
@@ -41,7 +56,7 @@ class BottomWatering {
   Event tick(uint64_t now, bool cutoff, uint64_t cutoffAt) {
     if (on() && (cutoff || now - started >= pulseMs))
       return finish(cutoff ? cutoffAt : now, "");
-    if (stage == "soaking" && now >= soakUntil) stage = "complete";
+    if (stage == "soaking" && now >= soakUntil) stage = "insufficient_moisture";
     return {};
   }
 
@@ -55,7 +70,7 @@ class BottomWatering {
  private:
   Hardware &hw;
   std::string cycleId, stage;
-  unsigned dryCount = 0;
+  unsigned dryCount = 0, wetCount = 0;
   uint64_t previous = 0, started = 0, soakUntil = 0;
 
   Event finish(uint64_t now, const std::string &reason) {
@@ -64,6 +79,7 @@ class BottomWatering {
     bool cleared = reason.empty() && hw.save({false, true, cycleId, 0});
     stage = cleared ? "soaking" : "fault";
     if (reason == "local_stop") stage = "stopped";
+    previous = 0;
     soakUntil = now + soakMs;
     return {cleared ? "completed" : "aborted",
             !cleared && reason.empty() ? "storage_failed" : reason,

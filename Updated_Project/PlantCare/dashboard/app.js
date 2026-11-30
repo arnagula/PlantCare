@@ -24,7 +24,7 @@ const conditions = new Map([
   ['low_humidity', ['🏜️', 'Low humidity', 'Humidity is below the ideal range. Increase nearby humidity.']],
   ['too_much_light', ['☀️', 'Too much light', 'Check light exposure.']],
   ['watering', ['💧', 'Watering', 'Watering transaction in progress.']],
-  ['checking_moisture', ['💧', 'Soaking', 'Waiting for moisture to settle after watering.']],
+  ['checking_moisture', ['💧', 'Transition', 'Waiting for moisture to settle after watering.']],
   ['watering_fault', ['⚠️', 'Check watering system', 'Inspect the reservoir, tubing and sensor.']],
   ['offline', ['🔌', 'Sensor offline', 'Waiting for the sensor to reconnect.']],
   ['invalid', ['❔', 'Invalid reading', 'Some sensor readings are invalid.']],
@@ -455,7 +455,8 @@ function renderWatering(watering, raw) {
   const target = byId('wateringActivity');
   const labels = new Map([
     ['monitoring', 'Monitoring soil'], ['running', 'Watering'],
-    ['soaking', 'Soaking'], ['complete', 'Cycle complete'],
+    ['soaking', 'Transition'], ['complete', 'Cycle complete'],
+    ['insufficient_moisture', 'Wet recovery unconfirmed'],
     ['stopped', 'Watering stopped locally'], ['fault', 'Watering fault'],
   ]);
   const label = labels.get(watering?.stage);

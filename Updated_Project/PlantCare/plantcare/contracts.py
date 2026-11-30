@@ -73,7 +73,7 @@ def telemetry(p, mode=None, now=None):
     if 'local_stage' in pump:
         stage = pump['local_stage']
         require(p['mode'] == 'live' and p['device_id'] == 'sensor-01', 'local_device')
-        require(stage in ('monitoring','running','soaking','complete','stopped','fault'), 'local_stage')
+        require(stage in ('monitoring','running','soaking','complete','insufficient_moisture','stopped','fault'), 'local_stage')
         require(pump['on'] == (stage == 'running') and pump['armed'] == (stage == 'monitoring'), 'local_pump')
         require((pump['active_command_id'] is not None) == pump['on'], 'local_cycle')
         require(not s['raw_valid'] or 500 <= s['raw'] <= 1100, 'local_soil_range')
@@ -95,6 +95,10 @@ def command(p, mode=None):
     return p
 
 REASONS = {'malformed', 'expired', 'wrong_boot', 'config_mismatch', 'not_armed', 'busy', 'cooldown', 'moisture_invalid', 'soil_not_dry', 'duration_invalid', 'clock_invalid', 'fault_active'}
+LOCAL_SOIL_DRY_RAW = 680
+LOCAL_SOIL_WET_RAW = 820
+
+
 def event(p, mode=None):
     envelope(p, mode)
     for key in ('device_id', 'boot_id', 'command_id'):
@@ -115,7 +119,7 @@ def event(p, mode=None):
         require('reason_code' in p, 'reason_code')
         reason = p['reason_code']
         if p['status']=='started':
-            require(raw is not None and raw<760 and reason is None and 'actual_duration_ms' not in p, 'local_start')
+            require(raw is not None and raw<LOCAL_SOIL_DRY_RAW and reason is None and 'actual_duration_ms' not in p, 'local_start')
         else:
             duration = p.get('actual_duration_ms')
             require(integer(duration) and duration<=60000, 'duration')

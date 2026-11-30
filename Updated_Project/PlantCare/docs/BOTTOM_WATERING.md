@@ -1,6 +1,8 @@
 # Bottom-watering setup
 
-The saved bench sketch `Arduino/demo1/demo1.ino` used 735/750 and a 4-second pulse. This build uses the requested provisional 760/820 cutoffs and 1.5 seconds on active-HIGH D2/GPIO3. At 16 mL/s the expected dose is about 24 mL. Measure delivery with the installed tubing.
+The live XIAO starts watering after ten consecutive valid one-second readings below 680 raw. Soil readings from 680 through 819 retain the last known soil condition. Recovery starts at 820. The 5000 ms pulse uses active-HIGH D2/GPIO3. A 3.5-second bench pulse produced a combined scale reading of 77 g with the container. Using an estimated empty-container weight of 17 g gives approximately 60 mL of water, or an estimated 86 mL for a 5-second pulse at the same average flow. Confirm the empty-container weight and measure a tared 5-second dose with the installed tubing before reconnecting it to the tray.
+
+Deploy the cloud update before flashing the sensor so the live backend recognizes the new soaking-timeout status. The integrated PlantFace AMOLED already consumes each condition report through the existing MQTT subscription.
 
 ## Flash the sensor
 
@@ -16,9 +18,9 @@ pio device monitor --port COMx --baud 115200
 Replace `COMx` with the XIAO port. If needed, hold BOOT, tap RESET, release BOOT and list the ports again. Disconnect pump power for the flash and first checks. Verify relay-off behavior on D2/GPIO3 during power-up, reset and bootloader entry. GPIO3 is a strapping pin, so verify the relay input stays inactive when the pin is high impedance. I2C remains on GPIO5/GPIO6.
 
 1. Wet soil and transition readings should keep the relay off. An unplugged probe or raw value outside 500–1100 must keep it off and reset the dry count.
-2. At consistent probe depth, confirm ten consecutive readings below 760 start the pulse. Measure relay high for approximately 1.5 seconds even with Wi-Fi disconnected. Confirm no second pulse through the 60-second soak or during the rest of the boot. Values above 820 only label the soil wet.
+2. At consistent probe depth, confirm ten consecutive readings below 680 start the pulse. With pump power disconnected, measure the GPIO high interval at approximately 5 seconds. Repeat with Wi-Fi disconnected to verify the local ESP32 timer cutoff. Soaking requires at least 5 seconds and three consecutive valid readings at or above 820. Verify the unconfirmed-recovery status at 60 seconds when soil remains below the recovery threshold. Confirm one pulse per boot in both cases.
 3. With pump power disconnected, send `S` during a pulse, unplug the probe during a separate pulse, and cut controller power during another pulse. Verify cutoff and persistent lockout for interrupted pulses. Inspect the equipment before clearing a lockout. On this sensor board only, `pio run -e xiao -t erase --upload-port COMx` clears all flash settings and requires reflashing.
-4. Collect one measured dose in a graduated container, then observe actual tray watering for 5–10 minutes. Serial samples every second. MQTT publishes every 10 seconds for 10 minutes after a completed dose, then returns to normal cadence. Verify the probe in both wet and dry media before unattended operation, since a plausible but incorrect low reading can qualify.
+4. Collect one measured dose in a graduated container, then observe actual tray watering for 5–10 minutes. The local soil check runs every second. Environmental reads and MQTT telemetry run every 2 seconds throughout the cycle. Verify that the dashboard polls every 2 seconds while visible and the AMOLED receives each accepted telemetry cycle's condition. Verify the probe in both wet and dry media before unattended operation, since a plausible but incorrect low reading can qualify.
 
 ## Build and review the cloud change
 
@@ -36,7 +38,7 @@ Use `template.yaml`. An AWS IoT rule invokes LiveIngress asynchronously on each 
 
 Both SQS mappings and the heartbeat schedule are disabled. The live path does not enqueue messages. Simulation still queues messages and will need separately approved processing to advance its cloud state. LiveIngress retries function errors twice and expires queued invocations after one hour. Inspect LiveIngress failures and dropped async events in CloudWatch after rollout.
 
-At the prior 266,000 empty receives per day, a 30-day month produced approximately 7.98 million empty receives. At one sample per minute, direct live ingestion handles about 1,440 telemetry messages/day per device, plus watering events and faster post-dose samples. The cloud dashboard polls every 30 seconds while visible, about 120 API requests per active viewer-hour. Include IoT, Lambda, API Gateway and DynamoDB usage in the rollout estimate. Review any buffered simulation messages before separately approved processing. [AWS SQS pricing](https://aws.amazon.com/sqs/pricing/)
+At the prior 266,000 empty receives per day, a 30-day month produced approximately 7.98 million empty receives. At one sample every 2 seconds, direct live ingestion handles about 43,200 telemetry messages per day per device, plus watering events. The cloud dashboard polls every 2 seconds while visible, about 1,800 API requests per active viewer-hour. Include IoT, Lambda, API Gateway and DynamoDB usage in the rollout estimate. Review any buffered simulation messages before separately approved processing. [AWS SQS pricing](https://aws.amazon.com/sqs/pricing/)
 
 After approval to prepare a change set, use `sam deploy --guided --no-execute-changeset` with the existing stack name, region, IoT endpoint and JWT settings. Review the change set for DynamoDB table retention and disabled mappings. Execute only after deployment approval. Queue activation requires separate approval.
 

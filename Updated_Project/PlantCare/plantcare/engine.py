@@ -2,7 +2,7 @@
 import copy
 import datetime as dt
 from zoneinfo import ZoneInfo
-from .contracts import telemetry, timestamp, require
+from .contracts import telemetry, timestamp, require, LOCAL_SOIL_DRY_RAW, LOCAL_SOIL_WET_RAW
 from .profile import (validate, calibrated, ENVIRONMENT_PERSISTENCE_S,
                       ENVIRONMENT_CLEAR_S, TELEMETRY_INTERVAL_S, FRESHNESS_S)
 
@@ -16,8 +16,6 @@ RULES = {
 
 def empty_rule():
     return {'active':False,'enter':None,'clear':None}
-
-LOCAL_SOIL_DRY_RAW = 760
 
 def local_observation_sample(sample):
     return (sample['mode']=='live' and 'local_stage' in sample['pump']
@@ -63,12 +61,19 @@ class Engine:
             else:
                 require(s['boot_id'] not in self.state['retired_boots'],'retired_boot')
                 self.state['retired_boots'].append(old['boot_id']); self.reset()
+                self.state.pop('local_soil', None)
             if old['profile']!=s['profile'] or old['sample_interval_s']!=s['sample_interval_s'] or t-prev>1.5*old['sample_interval_s']:
                 # A gap interrupts pending timers; unknown data also clears active assessment.
                 self.reset()
         self.state.update(sample=copy.deepcopy(s),received_at=now)
         if now-t>self.timeout(s):
             self.reset(); return self.assess(now)
+        if self.uses_local_soil(s) and s['soil']['raw_valid']:
+            raw = s['soil']['raw']
+            if raw < LOCAL_SOIL_DRY_RAW:
+                self.state['local_soil'] = 'thirsty'
+            elif raw >= LOCAL_SOIL_WET_RAW:
+                self.state['local_soil'] = 'happy'
         values=self.values(s)
         for code,(metric,enter,clear,direction,duration,unit,advice) in RULES.items():
             r=self.state['rules'][code]; value=values[metric]
@@ -90,6 +95,23 @@ class Engine:
                 elif r['enter'] is None: r['enter']=t
                 elif t-r['enter']>=enter_s: r.update(active=True,enter=None)
         return self.assess(now)
+    @staticmethod
+    def uses_local_soil(sample):
+        return (sample['mode']=='live' and 'local_stage' in sample['pump']
+                and not sample['soil']['calibrated'])
+
+    def local_soil_condition(self):
+        sample = self.state['sample']
+        if not sample or not self.uses_local_soil(sample) or not sample['soil']['raw_valid']:
+            return None
+        # Stored samples from prior releases can establish state outside the band.
+        raw = sample['soil']['raw']
+        if raw < LOCAL_SOIL_DRY_RAW:
+            return 'thirsty'
+        if raw >= LOCAL_SOIL_WET_RAW:
+            return 'happy'
+        return self.state.get('local_soil')
+
     def assess(self,now):
         s=self.state['sample']
         stale=s is None or now-timestamp(s['ts'])>self.timeout(s) or now<timestamp(s['ts'])-5
@@ -99,7 +121,7 @@ class Engine:
         invalid=[k for k,v in values.items() if v is None]
         status='stale' if stale else ('invalid' if any(k!='soil' for k in invalid) or (s['soil']['calibrated'] and not s['soil']['valid']) else ('uncalibrated' if 'soil' in invalid else 'ok'))
         local_raw = None
-        if s and not stale and s['mode']=='live' and 'local_stage' in s['pump'] and not s['soil']['calibrated']:
+        if s and not stale and self.uses_local_soil(s):
             if s['soil']['raw_valid']:
                 local_raw = s['soil']['raw']
                 if 'soil' in invalid:
@@ -108,7 +130,7 @@ class Engine:
                 status = 'invalid'
         issues=[k for k,r in self.state['rules'].items() if r['active'] and not stale]
         # Raw fallback is a real soil issue for display priority, not calibrated pump control.
-        raw_dry = local_raw is not None and local_raw < LOCAL_SOIL_DRY_RAW
+        raw_dry = local_raw is not None and self.local_soil_condition() == 'thirsty'
         if raw_dry and 'thirsty' not in issues:
             issues.insert(0, 'thirsty')
         details=[]
@@ -125,10 +147,13 @@ class Engine:
             mood = 'sad' if any(k in issues for k in ('too_wet','thirsty','too_hot','too_cold')) else 'regular'
             reason = ', '.join(issues)
         elif status == 'uncalibrated' and local_raw is not None:
-            if local_raw < LOCAL_SOIL_DRY_RAW:
-                state, mood, reason = 'thirsty', 'sad', 'Soil is below the dry threshold'
+            soil_state = self.local_soil_condition()
+            if soil_state == 'thirsty':
+                state, mood, reason = 'thirsty', 'sad', 'Soil has not reached the wet recovery threshold'
+            elif soil_state == 'happy':
+                state, mood, reason = 'happy', 'happy', 'Soil moisture is sufficient'
             else:
-                state, mood, reason = 'happy', 'happy', 'Soil is at or above the dry threshold'
+                state, mood, reason = 'unknown', 'regular', 'Soil is in the transition range'
         elif status == 'ok':
             state, mood, reason = 'happy', 'happy', 'No active issues'
         else:

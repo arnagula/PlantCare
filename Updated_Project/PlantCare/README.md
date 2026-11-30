@@ -29,9 +29,9 @@ On macOS or Linux, use `.venv/bin/python` for the same commands. Open the [local
 | Telemetry schema | [Example telemetry packet](contracts/telemetry.json) | Shows the message shape. The timestamp and device identity in this example are illustrative. |
 | Live deployment | A powered XIAO on its configured Wi-Fi or an existing fresh device sample | Select **Live** on the [team deployment](https://5nvooiwcce.execute-api.us-east-1.amazonaws.com/). Check **Last updated**, the raw soil reading, and the estimated percentage. `Offline` indicates that there is no fresh sample. |
 
-In Live mode, the estimated percentage uses bench references of 713 dry and 915 wet. The display labels soil below 760 raw as **Thirsty** and soil at or above 760 as **Happy** when the overall assessment is unavailable. The estimate describes position on that reference scale. The live relay trigger uses the raw reading. Following ten consecutive valid samples below 760, the controller runs one 1.5-second pulse and starts its 60-second soak.
+In Live mode, the estimated percentage uses bench references of 713 dry and 915 wet. Live soil reads **Thirsty** below 680 and recovers to **Happy** at 820 or above. Readings from 680 through 819 keep the last known soil condition for that boot. The XIAO runs one 5-second pulse after ten consecutive valid one-second samples below 680. It then waits at least 5 seconds and requires three consecutive readings at or above 820 to confirm recovery. If recovery stays unconfirmed after 60 seconds, the cycle ends with a status message.
 
-The firmware separately labels samples above 820 raw as wet during serial monitoring. The 915 raw reference only defines 100% on the dashboard's estimated scale. When the soil percentage is uncalibrated, the cloud still reports active environmental warnings from valid temperature, humidity, and light readings.
+The XIAO reads environmental sensors and publishes telemetry every 2 seconds. The dashboard polls every 2 seconds while visible, and the AMOLED receives a condition report for each accepted telemetry sample. The 915 raw reference defines 100% on the dashboard's estimated scale. When the soil percentage is uncalibrated, the cloud still reports active environmental warnings from valid temperature, humidity, and light readings.
 
 ## Code map
 

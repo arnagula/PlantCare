@@ -138,10 +138,10 @@ async function testDashboard() {
     // History: one point per new sample, never per repeated fetch.
     assert.equal(detail().chart.querySelector('.chart-line'), null);
     assert.equal(temp.querySelector('.spark-line'), null);
-    await timers.get(30000)();
+    await timers.get(2000)();
     assert.equal(detail().chart.querySelector('.chart-line'), null, 'same sample_time adds no point');
     snapshot = { ...snapshot, sample_time: '2026-11-12T15:01:00.000Z', readings: { ...snapshot.readings, temperature_c: 30 } };
-    await timers.get(30000)();
+    await timers.get(2000)();
     assert.equal(detail().chart.querySelector('.chart-line').getAttribute('points').split(' ').length, 2);
     assert.equal(metricCard('temperature_c').querySelector('.spark-line').getAttribute('points').split(' ').length, 2);
     assert.equal(metricCard('temperature_c').querySelector('.spark-axis'), null, 'sparklines have no axis labels');
@@ -160,16 +160,16 @@ async function testDashboard() {
     snapshot = liveSnapshot;
     now += 10001;
     timers.get(500)();
-    assert.equal(w.document.getElementById('state').textContent, 'Status unavailable');
+    assert.equal(w.document.getElementById('state').textContent, 'Data stale');
     assert.doesNotMatch(w.document.getElementById('metrics').textContent, /1500/);
-    await timers.get(30000)();
+    await timers.get(2000)();
     assert.equal(w.document.getElementById('state').textContent, 'Thirsty');
     snapshot = { mode: 'live', status: 'stale', readings: null };
-    await timers.get(30000)();
+    await timers.get(2000)();
     assert.equal(w.document.getElementById('connection').textContent, 'Offline');
     assert.equal(w.document.getElementById('connection').dataset.status, 'stale');
     offline = true;
-    await timers.get(30000)();
+    await timers.get(2000)();
     assert.equal(w.document.getElementById('connection').textContent, 'Connection error');
     assert.equal(w.document.getElementById('connection').dataset.status, 'error');
     offline = false;
@@ -186,7 +186,7 @@ async function testDashboard() {
     assert.equal(w.document.getElementById('modeBanner').textContent, 'Simulated plant');
     assert.equal(w.document.getElementById('connection').dataset.status, 'waiting');
     assert.equal(w.document.body.dataset.health, 'unknown');
-    assert.equal(w.document.getElementById('state').textContent, 'Status unavailable');
+    assert.equal(w.document.getElementById('state').textContent, 'Unknown');
     assert.equal(card('temperature_c').missing, true);
     assert.equal(card('temperature_c').ideal, '', 'live thresholds must not carry over to simulation');
     assert.equal(card('temperature_c').pill, 'No data');
@@ -211,15 +211,15 @@ async function testDashboard() {
     // A response labelled with the wrong mode is never shown.
     buttons[1].click();
     await new Promise(resolve => setImmediate(resolve));
-    assert.equal(w.document.getElementById('state').textContent, 'Status unavailable');
+    assert.equal(w.document.getElementById('state').textContent, 'Unknown');
     assert.equal(w.document.getElementById('connection').textContent, 'Connection error');
     snapshot = {
       ...snapshot, mode: 'simulated', condition: 'happy',
       readings: { ...snapshot.readings, soil_pct: 55 },
       thresholds: { ...snapshot.thresholds, soil_pct: { low: 30, high: 80 } },
     };
-    await timers.get(30000)();
-    assert.equal(w.document.getElementById('state').textContent, 'Healthy');
+    await timers.get(2000)();
+    assert.equal(w.document.getElementById('state').textContent, 'Happy');
     assert.equal(w.document.getElementById('stateIcon').textContent, '😊');
     assert.equal(w.document.body.dataset.health, 'good');
     assert.deepEqual(card('soil_pct'), { value: '55 %', missing: false, pill: 'Good', ideal: 'Ideal 30–80 %' });
@@ -228,10 +228,10 @@ async function testDashboard() {
 
     // Uncalibrated soil still counts as online; invalid readings show a partial-data badge.
     snapshot = { ...snapshot, status: 'uncalibrated' };
-    await timers.get(30000)();
+    await timers.get(2000)();
     assert.equal(w.document.getElementById('connection').textContent, 'Online');
     snapshot = { ...snapshot, status: 'invalid' };
-    await timers.get(30000)();
+    await timers.get(2000)();
     assert.equal(w.document.getElementById('connection').textContent, 'Partial data');
     assert.equal(w.document.getElementById('connection').dataset.status, 'partial');
     if (process.env.TZ === 'UTC') {
@@ -240,7 +240,7 @@ async function testDashboard() {
 
     const beforeHide = calls.length;
     Object.defineProperty(w.document, 'hidden', { configurable: true, value: true });
-    await timers.get(30000)();
+    await timers.get(2000)();
     assert.equal(calls.length, beforeHide, 'hidden tabs do not fetch');
     Object.defineProperty(w.document, 'hidden', { configurable: true, value: false });
     w.document.dispatchEvent(new w.Event('visibilitychange'));

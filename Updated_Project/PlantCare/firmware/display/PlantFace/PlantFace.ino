@@ -475,7 +475,7 @@ static const CondInfo CONDS[] = {
   { CND_TOO_HOT, "too_hot hot", "Too hot", ICON_THERMO, 255, 100, 80 },
   { CND_TOO_COLD, "too_cold cold", "Too cold", ICON_SNOW, 110, 170, 255 },
   { CND_WATERING, "watering watering_now", "Watering", ICON_DROP, 90, 200, 255 },
-  { CND_SOAKING, "checking_moisture", "Soaking", ICON_DROP, 100, 190, 235 },
+  { CND_SOAKING, "checking_moisture", "Transition", ICON_DROP, 100, 190, 235 },
   { CND_RESERVOIR, "watering_fault reservoir_empty check_reservoir check_water_reservoir low_reservoir", "Check watering system", ICON_TANK, 255, 150, 60 },
   { CND_OFFLINE, "offline sensor_offline device_offline no_data", "Sensor offline", ICON_PLUG, 140, 150, 190 },
   { CND_INVALID, "invalid invalid_reading sensor_error sensor_fault", "Invalid reading", ICON_QUESTION, 255, 190, 60 },

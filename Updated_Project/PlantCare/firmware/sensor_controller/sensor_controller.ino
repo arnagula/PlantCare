@@ -32,9 +32,7 @@ struct Device:Hardware{
  void stop()override{digitalWrite(RELAY,LOW);if(cutoff)esp_timer_stop(cutoff);}
 } hardware;
 BottomWatering* watering=nullptr;
-uint64_t lastSoil=0,lastSample=0,observeUntil=0;
-constexpr uint32_t observationMs=600000;
-bool publishSoon=true;
+uint64_t lastSoil=0,lastSample=0;
 Adafruit_SHT31 sht;Adafruit_VEML7700 light;Adafruit_seesaw soil;
 bool shtReady=false,lightReady=false,soilReady=false,soilValid=false;double pct=NAN;uint16_t raw=0;float temp=NAN,rh=NAN,lux=NAN;
 bool responds(uint8_t address){Wire.beginTransmission(address);return Wire.endTransmission()==0;}
@@ -53,8 +51,6 @@ void readSoil(){
 void metric(JsonObject o,float v,float lo,float hi){bool valid=isfinite(v)&&v>=lo&&v<=hi;o["valid"]=valid;if(valid)o["value"]=v;else o["value"]=nullptr;}
 void enqueueEvent(const Event&e){
  if(e.status.empty())return;
- publishSoon=true;
- if(e.status=="completed")observeUntil=mono()+observationMs;
  uint64_t transition=mono();
  if(e.status=="started")transition=relayStarted;
  if(e.status=="completed"){
@@ -145,7 +141,6 @@ void loop(){
   int key=Serial.read();
   if(key=='S'||key=='s'){
    enqueueEvent(watering->stop(mono()));
-   publishSoon=true;
   }
   if(key==shutdown[shutdownIndex]){
    if(++shutdownIndex==sizeof(shutdown)-1){
@@ -157,20 +152,17 @@ void loop(){
  bool didStop=stopped.exchange(false);
  uint64_t physical=0;
  if(didStop){portENTER_CRITICAL(&timerMux);physical=stoppedAt;portEXIT_CRITICAL(&timerMux);}
- auto prior=watering->state();
  enqueueEvent(watering->tick(mono(),didStop,physical));
- if(prior!=watering->state())publishSoon=true;
  if(mono()-lastSoil>=BottomWatering::sampleMs){
   lastSoil=mono();
   readSoil();
   enqueueEvent(watering->sample(mono(),soilValid,raw));
   Serial.printf("SOIL raw=%u %s watering=%s\n",unsigned(raw),
-                !soilValid?"invalid":raw<BottomWatering::dry?"dry":raw>BottomWatering::wet?"wet":"transition",
-                watering->state().c_str());
+                !soilValid?"invalid":raw<BottomWatering::dry?"dry":raw>=BottomWatering::wet?"wet":"transition",
+                watering->state()=="soaking"?"transition":watering->state().c_str());
  }
- uint64_t interval=settings::sampleMs;
- if(!watering->on()&&(publishSoon||mono()-lastSample>=interval)){
-  publishSoon=false;lastSample=mono();sample();
+ if(mono()-lastSample>=settings::sampleMs){
+  lastSample=mono();sample();
  }
  delay(10);
 }
