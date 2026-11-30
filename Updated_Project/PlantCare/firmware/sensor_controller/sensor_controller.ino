@@ -89,7 +89,7 @@ void sample(){
  serializeJson(environment,Serial);
  Serial.println();
  if(wall()<1704067200000LL)return;
- JsonDocument j;j["schema"]=1;j["mode"]="live";j["profile"]=settings::profile;j["device_id"]="sensor-01";j["boot_id"]=bootId;j["seq"]=++seq;j["ts"]=stamp(wall());j["uptime_ms"]=mono();j["sample_interval_s"]=mono()<observeUntil?10:settings::sampleMs/1000;j["config_id"]=settings::config().id;
+ JsonDocument j;j["schema"]=1;j["mode"]="live";j["profile"]=settings::profile;j["device_id"]="sensor-01";j["boot_id"]=bootId;j["seq"]=++seq;j["ts"]=stamp(wall());j["uptime_ms"]=mono();j["sample_interval_s"]=settings::sampleMs/1000;j["config_id"]=settings::config().id;
  metric(j["temperature_c"].to<JsonObject>(),temp,-40,85);metric(j["humidity_pct"].to<JsonObject>(),rh,0,100);metric(j["light_lux"].to<JsonObject>(),lux,0,200000);
  auto s=j["soil"].to<JsonObject>();if(soilValid)s["raw"]=raw;else s["raw"]=nullptr;s["raw_valid"]=soilValid;s["calibrated"]=settings::calibrated;s["valid"]=isfinite(pct);if(isfinite(pct))s["pct"]=pct;else s["pct"]=nullptr;if(settings::calibrated)s["calibration_id"]=settings::calibrationId;else s["calibration_id"]=nullptr;
  auto p=j["pump"].to<JsonObject>();
@@ -168,7 +168,7 @@ void loop(){
                 !soilValid?"invalid":raw<BottomWatering::dry?"dry":raw>BottomWatering::wet?"wet":"transition",
                 watering->state().c_str());
  }
- uint64_t interval=mono()<observeUntil?10000:settings::sampleMs;
+ uint64_t interval=settings::sampleMs;
  if(!watering->on()&&(publishSoon||mono()-lastSample>=interval)){
   publishSoon=false;lastSample=mono();sample();
  }
