@@ -550,7 +550,7 @@ renderReadings(null);
 poll();
 // Local USB and developer previews use a faster refresh without AWS API requests.
 const isLocalPreview = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
-setInterval(poll, isLocalPreview ? 2000 : 30000);
+setInterval(poll, 2000);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) poll();
 });
