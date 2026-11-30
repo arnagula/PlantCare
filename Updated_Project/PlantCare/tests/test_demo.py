@@ -41,7 +41,7 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(result['statusCode'], 200)
         self.assertEqual(result['headers']['cache-control'], 'no-store')
         data = json.loads(result['body'])
-        self.assertEqual(set(data), {'mode', 'status', 'condition', 'sample_time', 'fresh_for_s', 'readings', 'thresholds'})
+        self.assertEqual(set(data), {'mode', 'status', 'condition', 'sample_time', 'fresh_for_s', 'readings', 'thresholds', 'issues'})
         self.assertEqual(data['thresholds'], {
             'temperature_c': {'low': 16, 'high': 27},
             'humidity_pct': {'low': 50, 'high': None},
@@ -63,7 +63,7 @@ class DemoTests(unittest.TestCase):
                     result = demo.snapshot(state, now, mode)
                     self.assertEqual(set(result), {'mode', 'status', 'condition', 'readings', 'thresholds'})
                     self.assertEqual(result['mode'], mode)
-                    self.assertEqual((result['status'], result['condition'], result['readings']), ('stale', 'unknown', None))
+                    self.assertEqual((result['status'], result['condition'], result['readings']), ('stale', 'stale', None))
 
     def test_static_files_and_rejected_requests_do_not_read_dynamo(self):
         with patch.object(demo, 'load_state') as read:

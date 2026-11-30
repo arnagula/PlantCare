@@ -65,6 +65,7 @@ def test_direct_ingress_history_and_dashboard():
     rows = store.history('live','LOG#',utc(NOW),utc(NOW+3))
     assert [row['status'] for row in rows]==['started','completed']
     snapshot = demo.snapshot(store.load('live'),NOW+3)
+    assert snapshot['condition'] == 'checking_moisture'
     assert snapshot['watering']==dict(stage='soaking',last_event=dict(
         status='completed',ts=stop['ts'],actual_duration_ms=1500))
     assert 'test-boot' not in json.dumps(snapshot)
@@ -82,7 +83,8 @@ def test_live_raw_soil_matches_dashboard_and_mqtt_condition():
         assert app.handle('telemetry', sample, NOW)['status'] == 'accepted'
         report = next(call.args[1] for call in publish.call_args_list
                       if call.args[0] == PREFIX + 'condition')
-        assert report['state'] == demo.snapshot(store.load('live'), NOW)['condition'] == condition
+        assert report['state'] == condition
+        assert demo.snapshot(store.load('live'), NOW)['condition'] == (condition if valid else 'invalid')
         assert report['data_status'] == ('uncalibrated' if valid else 'invalid')
         assert ('soil' in report['invalid_fields']) == (not valid)
 
@@ -142,3 +144,43 @@ def test_template_keeps_pollers_disabled():
     for worker in ('LiveWorker','SimWorker'):
         assert resources[worker]['Properties']['Events']['Queue']['Properties']['Enabled'] is False
     assert resources['Heartbeat']['Properties']['Events']['Pulse']['Properties']['Enabled'] is False
+
+
+def test_dashboard_matches_amoled_watering_and_freshness_precedence():
+    from plantcare.service import display_condition
+    store = MemoryStore()
+    app = Service(store, Mock(), default('live'))
+    sample = live_packet()
+    assert app.handle('telemetry', sample, NOW)['status'] == 'accepted'
+    for status, seq, expected in [('started', 1, 'watering'), ('completed', 2, 'checking_moisture')]:
+        assert app.handle('event', dose(status, seq), NOW+seq)['status'] == 'accepted'
+        report = app.get_state(NOW+seq)
+        public = demo.snapshot(store.load('live'), NOW+seq)
+        assert public['condition'] == display_condition(report) == expected
+        assert public['issues'] == report['issues']
+    assert demo.snapshot(store.load('live'), NOW+1000)['condition'] == 'stale'
+
+
+def test_display_precedence_matches_plantface_parser():
+    from plantcare.service import display_condition
+    for status, pump, state, expected in [
+        ('stale', True, 'watering_fault', 'stale'),
+        ('invalid', True, 'watering_fault', 'watering'),
+        ('invalid', False, 'watering_fault', 'invalid'),
+        ('ok', False, 'watering_fault', 'watering_fault'),
+        ('ok', False, 'low_humidity', 'low_humidity'),
+        ('ok', False, 'too_hot', 'too_hot'),
+    ]:
+        assert display_condition(dict(data_status=status, state=state, watering={'pump_on': pump})) == expected
+
+
+def test_dashboard_preserves_multiple_environmental_issues():
+    store = MemoryStore()
+    app = Service(store, Mock(), default('simulated'))
+    for seq in range(1, 8):
+        now = NOW + (seq-1)*2
+        assert app.handle('telemetry', packet(now, seq, temp=35, rh=20, lux=50), now)['status'] == 'accepted'
+    report = app.get_state(now)
+    public = demo.snapshot(store.load('simulated'), now, 'simulated')
+    assert public['condition'] == report['state'] == 'too_hot'
+    assert set(public['issues']) == set(report['issues']) == {'too_hot', 'low_light', 'low_humidity'}

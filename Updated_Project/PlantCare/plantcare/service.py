@@ -22,6 +22,33 @@ def local_watering(state, sample):
     return stage, latest
 
 
+def condition_report(state, engine, water, now):
+    """Shared MQTT and HTTP assessment; never changes pump control or persisted state."""
+    s=engine.state['sample']; report=engine.assess(now); watering=water.snapshot(now)
+    stage, latest = local_watering(state, s)
+    if stage and report['data_status'] != 'stale':
+        watering.update(stage={'monitoring':'READY','running':'RUNNING','soaking':'OBSERVING',
+                               'complete':'DISARMED','stopped':'DISARMED','fault':'FAULT'}[stage],
+                        pump_on=stage=='running', fault='local_fault' if stage=='fault' else None,
+                        command_id=(latest or {}).get('command_id') or s['pump']['active_command_id'],
+                        cooldown_remaining_s=0)
+    if watering['stage']=='FAULT': report.update(state='watering_fault',mood='sad',reason=('Check watering system: inspect reservoir, tubing and sensor. Low rise is a heuristic.' if watering['fault']=='insufficient_rise' else watering['fault']))
+    elif watering['stage'] in ('COMMAND_PENDING','RUNNING'): report.update(state='watering',mood='regular',reason='Watering transaction in progress')
+    elif watering['stage']=='OBSERVING': report.update(state='checking_moisture',mood='regular',reason=('Soaking after a local dose' if stage == 'soaking' else 'Checking post-dose moisture rise'))
+    return {**report, 'watering': watering}
+
+
+def display_condition(report):
+    """Match PlantFace onPlantMessage precedence for canonical report states."""
+    if report['data_status'] == 'stale':
+        return 'stale'
+    if report['watering']['pump_on']:
+        return 'watering'
+    if report['data_status'] == 'invalid':
+        return 'invalid'
+    return report['state']
+
+
 class Service:
     def __init__(self,store,publish,profile,generation='deployment-1'):
         self.store=store; self.publish=publish; self.profile=validate(profile); self.mode=profile['mode']; self.generation=generation
@@ -40,19 +67,9 @@ class Service:
         state['outbox']=[]
         self.store.commit(self.mode,state['version'],state,{})
     def report(self,state,engine,water,now):
-        s=engine.state['sample']; report=engine.assess(now); watering=water.snapshot(now)
-        stage, latest = local_watering(state, s)
-        if stage and report['data_status'] != 'stale':
-            watering.update(stage={'monitoring':'READY','running':'RUNNING','soaking':'OBSERVING',
-                                   'complete':'DISARMED','stopped':'DISARMED','fault':'FAULT'}[stage],
-                            pump_on=stage=='running', fault='local_fault' if stage=='fault' else None,
-                            command_id=(latest or {}).get('command_id') or s['pump']['active_command_id'],
-                            cooldown_remaining_s=0)
-        if watering['stage']=='FAULT': report.update(state='watering_fault',mood='sad',reason=('Check watering system: inspect reservoir, tubing and sensor. Low rise is a heuristic.' if watering['fault']=='insufficient_rise' else watering['fault']))
-        elif watering['stage'] in ('COMMAND_PENDING','RUNNING'): report.update(state='watering',mood='regular',reason='Watering transaction in progress')
-        elif watering['stage']=='OBSERVING': report.update(state='checking_moisture',mood='regular',reason=('Soaking after a local dose' if stage == 'soaking' else 'Checking post-dose moisture rise'))
+        s=engine.state['sample']; report=condition_report(state,engine,water,now)
         state['report_seq']+=1
-        return dict(schema=1,mode=self.mode,profile=s['profile'] if s else 'normal',ts=utc(now),report_seq=state['report_seq'],backend_boot_id=state['backend_boot_id'],profile_revision=self.profile['profile_revision'],sample_ts=s['ts'] if s else None,source={k:s[k] for k in ('device_id','boot_id','seq')} if s else None,freshness_timeout_s=engine.timeout(),watering=watering,**report)
+        return dict(schema=1,mode=self.mode,profile=s['profile'] if s else 'normal',ts=utc(now),report_seq=state['report_seq'],backend_boot_id=state['backend_boot_id'],profile_revision=self.profile['profile_revision'],sample_ts=s['ts'] if s else None,source={k:s[k] for k in ('device_id','boot_id','seq')} if s else None,freshness_timeout_s=engine.timeout(),**report)
     def handle(self,kind,payload,now,received_at=None):
         self.flush(); state=self.load(); self.profile=validate(state.get('profile',self.profile)); records={}; engine=Engine(self.profile,state['engine']); water=Watering(self.profile,state['water']); sample=engine.state['sample']; initial_stage=water.state['stage']
         if state['generation']!=self.generation:

@@ -6,9 +6,10 @@ from pathlib import Path
 import time
 
 from plantcare.contracts import number, timestamp, utc
-from plantcare.engine import Engine, LOCAL_SOIL_DRY_RAW, RULES
+from plantcare.engine import Engine, LOCAL_SOIL_DRY_RAW
 from plantcare.storage import DynamoStore
-from plantcare.service import local_watering
+from plantcare.service import local_watering, condition_report, display_condition
+from plantcare.watering import Watering
 from .http import response
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,11 +66,11 @@ def snapshot(state, now, mode='live'):
     if profile is None:
         profile = json.loads((ROOT / 'profiles' / (mode + '.json')).read_text(encoding='utf-8'))
     engine = Engine(profile, state.get('engine'))
-    assessment = engine.assess(now)
+    assessment = condition_report(state, engine, Watering(profile, state.get('water')), now)
     sample = engine.state['sample']
     status = assessment['data_status']
     if not sample or status == 'stale':
-        return {'mode': mode, 'status': 'stale', 'condition': 'unknown', 'readings': None,
+        return {'mode': mode, 'status': 'stale', 'condition': 'stale', 'readings': None,
                 'thresholds': public_thresholds(profile)}
 
     values = engine.values(sample)
@@ -81,12 +82,13 @@ def snapshot(state, now, mode='live'):
         'soil_pct': (values['soil'], 0, 100),
         'soil_raw': (raw, 0, 65535),
     }
-    condition = assessment['state']
+    condition = display_condition(assessment)
     sample_time = timestamp(sample['ts'])
     result = {
         'mode': mode,
         'status': status,
-        'condition': condition if condition in RULES or condition == 'happy' else 'unknown',
+        'condition': condition,
+        'issues': assessment['issues'],
         'sample_time': utc(sample_time),
         'fresh_for_s': max(0, engine.timeout() - max(0, now - sample_time)),
         'readings': {

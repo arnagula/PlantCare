@@ -15,17 +15,23 @@ const HISTORY_MS = 30 * 60 * 1000;
 const SVG = 'http://www.w3.org/2000/svg';
 // Plant condition from the backend -> [emoji, title, recommended action].
 const conditions = new Map([
-  ['soil_dry', ['💧', 'Thirsty', 'Soil is below the dry threshold.']],
-  ['soil_wet', ['😊', 'Happy', 'Soil is at or above the dry threshold.']],
-  ['happy', ['😊', 'Healthy', 'All readings are within the ideal range. No action needed.']],
+  ['happy', ['😊', 'Happy', 'No active plant issues.']],
   ['thirsty', ['💧', 'Thirsty', 'Soil moisture is below the dry threshold.']],
-  ['too_wet', ['🌊', 'Overwatered', 'Soil moisture is above the ideal range. Let the soil dry out and check that the pot drains.']],
-  ['too_hot', ['🔥', 'Too warm', 'Temperature is above the ideal range. Move the plant away from heat sources.']],
+  ['too_wet', ['🌊', 'Too wet', 'Soil moisture is above the ideal range. Let the soil dry out and check that the pot drains.']],
+  ['too_hot', ['🔥', 'Too hot', 'Temperature is above the ideal range. Move the plant away from heat sources.']],
   ['too_cold', ['❄️', 'Too cold', 'Temperature is below the ideal range. Move the plant away from cold drafts and windows.']],
-  ['low_light', ['🌥️', 'Needs more light', 'Light is below the ideal range. Move the plant to brighter, indirect light.']],
-  ['low_humidity', ['🏜️', 'Low humidity', 'Humidity is below the ideal range. Mist the leaves or place a humidifier nearby.']],
+  ['low_light', ['🌥️', 'Low light', 'Light is below the ideal range. Move the plant to brighter, indirect light.']],
+  ['low_humidity', ['🏜️', 'Low humidity', 'Humidity is below the ideal range. Increase nearby humidity.']],
+  ['too_much_light', ['☀️', 'Too much light', 'Check light exposure.']],
+  ['watering', ['💧', 'Watering', 'Watering transaction in progress.']],
+  ['checking_moisture', ['💧', 'Soaking', 'Waiting for moisture to settle after watering.']],
+  ['watering_fault', ['⚠️', 'Check watering system', 'Inspect the reservoir, tubing and sensor.']],
+  ['offline', ['🔌', 'Sensor offline', 'Waiting for the sensor to reconnect.']],
+  ['invalid', ['❔', 'Invalid reading', 'Some sensor readings are invalid.']],
+  ['unknown', ['❔', 'Unknown', 'Plant condition cannot yet be determined.']],
+  ['stale', ['🔌', 'Data stale', 'Waiting for fresh readings from the sensor.']],
 ]);
-const unknownCondition = ['❔', 'Status unavailable', 'Waiting for fresh readings from the sensor.'];
+const unknownCondition = conditions.get('unknown');
 const modes = new Map([
   ['live', { banner: 'Live plant', ok: 'Receiving live measurements' }],
   ['simulated', { banner: 'Simulated plant', ok: 'Receiving simulated measurements' }],
@@ -415,14 +421,18 @@ byId('metrics').addEventListener('keydown', event => {
   byId('card-' + next).focus();
 });
 
-function renderCondition(code) {
+function renderCondition(code, issues = []) {
   const [icon, label, advice] = conditions.get(code) || unknownCondition;
   // Hero colour: good when healthy, attention when the plant needs something, unknown without data.
-  const healthy = code === 'happy' || code === 'soil_wet';
-  document.body.dataset.health = healthy ? 'good' : conditions.has(code) ? 'attention' : 'unknown';
+  const healthy = code === 'happy';
+  const unavailable = ['offline', 'invalid', 'unknown', 'stale'].includes(code);
+  document.body.dataset.health = healthy ? 'good' : conditions.has(code) && !unavailable ? 'attention' : 'unknown';
   byId('stateIcon').textContent = icon;
   byId('state').textContent = label;
   byId('advice').textContent = advice;
+  const labels = Array.isArray(issues) ? issues.map(issue => conditions.get(issue)?.[1]).filter(Boolean) : [];
+  byId('activeIssues').textContent = labels.length ? 'Active issues: ' + labels.join(', ') : '';
+  byId('activeIssues').hidden = !labels.length;
 }
 
 function setConnection(kind) {
@@ -465,7 +475,7 @@ function renderWatering(watering, raw) {
 function clearReadings(kind) {
   renderWatering(null, null);
   expiresAt = 0;
-  renderCondition('unknown');
+  renderCondition(kind === 'stale' ? 'stale' : 'unknown');
   setConnection(kind);
   byId('sample').hidden = true;
   renderReadings(null);
@@ -506,9 +516,7 @@ async function poll() {
       return;
     }
     setConnection(kind);
-    const condition = telemetry.condition === 'unknown' && telemetry.status === 'uncalibrated' && telemetry.soil_condition
-      ? telemetry.soil_condition : telemetry.condition;
-    renderCondition(condition);
+    renderCondition(telemetry.condition, telemetry.issues);
     byId('sample').textContent = 'Last updated: ' + formatTime(sampleTime);
     byId('sample').hidden = false;
     recordSample(sampleTime, telemetry.readings);
@@ -548,8 +556,7 @@ for (const button of byId('modeToggle').querySelectorAll('button')) {
 createCards();
 renderReadings(null);
 poll();
-// Local USB and developer previews use a faster refresh without AWS API requests.
-const isLocalPreview = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+// Poll both live and simulated telemetry every two seconds.
 setInterval(poll, 2000);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) poll();
