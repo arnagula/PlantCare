@@ -107,8 +107,16 @@ class Engine:
             else:
                 status = 'invalid'
         issues=[k for k,r in self.state['rules'].items() if r['active'] and not stale]
+        # Raw fallback is a real soil issue for display priority, not calibrated pump control.
+        raw_dry = local_raw is not None and local_raw < LOCAL_SOIL_DRY_RAW
+        if raw_dry and 'thirsty' not in issues:
+            issues.insert(0, 'thirsty')
         details=[]
         for code in issues:
+            if code == 'thirsty' and raw_dry:
+                details.append(dict(code=code,value=local_raw,unit='raw',threshold=LOCAL_SOIL_DRY_RAW,
+                                    recommendation='Check soil and water if needed'))
+                continue
             metric,enter,_,_,_,unit,advice=RULES[code]
             thresholds=self.profile['soil'] if metric=='soil' else self.profile['thresholds']
             details.append(dict(code=code,value=values[metric],unit=unit,threshold=thresholds[enter],recommendation=advice))
